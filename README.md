@@ -1,65 +1,171 @@
-<div align="center">
+# BestBotAtomic — бот для lichess.org
 
-  ![lichess-bot](https://github.com/lichess-bot-devs/lichess-bot-images/blob/main/lichess-bot-icon-400.png)
+Аккаунт: **https://lichess.org/@/BestBotAtomic**
 
-  <h1>lichess-bot</h1>
+Бот играет **все варианты lichess** (atomic, antichess, crazyhouse, horde,
+kingOfTheHill, racingKings, threeCheck, chess960, fromPosition) **и классические
+шахматы**. Для каждого варианта подключён самый сильный доступный движок, а не
+один универсальный.
 
-  A bridge between [lichess.org](https://lichess.org) and bots.
-  <br>
-  <strong>[Explore lichess-bot docs »](https://github.com/lichess-bot-devs/lichess-bot/wiki)</strong>
-  <br>
-  <br>
-  [![Python Build](https://github.com/lichess-bot-devs/lichess-bot/actions/workflows/python-build.yml/badge.svg)](https://github.com/lichess-bot-devs/lichess-bot/actions/workflows/python-build.yml)
-  [![Python Test](https://github.com/lichess-bot-devs/lichess-bot/actions/workflows/python-test.yml/badge.svg)](https://github.com/lichess-bot-devs/lichess-bot/actions/workflows/python-test.yml)
-  [![Mypy](https://github.com/lichess-bot-devs/lichess-bot/actions/workflows/mypy.yml/badge.svg)](https://github.com/lichess-bot-devs/lichess-bot/actions/workflows/mypy.yml)
+Основа — [lichess-bot](https://github.com/lichess-bot-devs/lichess-bot)
+(GPL-3.0). Наш форк добавляет выбор движка под каждый вариант (`engine.per_variant`),
+см. [Что изменено](#что-изменено-по-сравнению-с-lichess-bot).
 
-</div>
+---
 
-## Overview
+## Какой движок играет какой вариант
 
-[lichess-bot](https://github.com/lichess-bot-devs/lichess-bot) is a free bridge
-between the [Lichess Bot API](https://lichess.org/api#tag/Bot) and chess engines.
+| Вариант | Движок | Нейросеть | Почему так |
+| --- | --- | --- | --- |
+| **atomic** | **Atomic-Stockfish** (dev-сборка от 2026-11-22) | встроенная atomic-NNUE (`atomic-ft5-0p8B.nnue`) | Специализированный atomic-движок на современном Stockfish. В матчах этого проекта выиграл **40:0** у Fairy-Stockfish 14 + atomic-NNUE и **20:0** у Fairy-Stockfish 16 + atomic-NNUE. Плюс Fairy-Stockfish играет в *другую* версию atomic: на lichess бьющая фигура взрывается и король не может бить, а FSF такие ходы делает (ловили в матчах) |
+| **standard**, **chess960**, **fromPosition** | **Stockfish 19** (официальный) | встроенная | Классика — сильнейший движок мира; Fairy-Stockfish в стандарте примерно на 100 Эло слабее |
+| **antichess**, **crazyhouse**, **horde**, **kingOfTheHill**, **racingKings**, **threeCheck** | **Fairy-Stockfish 16** (dev, largeboards bmi2) | `antichess-…`, `crazyhouse-…`, `horde-…`, `kingofthehill-…`, `racingkings-…`, `3check-…` | Fairy-Stockfish — сильнейший движок в этих вариантах, а вариантная NNUE даёт от +200 до +1100 Эло к обычной оценке (официальный список сетей: <https://fairy-stockfish.github.io/nnue/>) |
 
-With lichess-bot, you can create and operate a bot on lichess. Your bot will be able to play against humans and bots alike, and you will be able to view these games live on lichess.
+Нейросети лежат отдельными файлами `.nnue`, их скачивает `tools/get_engines.py`.
 
-See also the lichess-bot [documentation](https://github.com/lichess-bot-devs/lichess-bot/wiki) for further usage help.
+Проверялись и не подошли: **varifish 0.4.0** (падает вне antichess),
+**CrazyAra / Lc0** (нужен GPU — здесь встроенная Intel Iris Xe), **MV-SF**
+(мультивариантный Stockfish, проект закрыт в пользу Fairy-Stockfish).
 
-## Features
-Supports:
-- Every variant and time control
-- UCI, XBoard, and Homemade engines
-- Matchmaking (challenging other bots)
-- Offering Draws and Resigning
-- Participating in tournaments
-- Accepting move takeback requests from opponents
-- Saving games as PGN
-- Local & Online Opening Books
-- Local & Online Endgame Tablebases
+---
 
-Can run on:
-- Python 3.11 and later
-- Windows, Linux and MacOS
-- Docker
+## Быстрый старт
 
-## Steps
-1. [Install lichess-bot](https://github.com/lichess-bot-devs/lichess-bot/wiki/How-to-Install)
-2. [Create a lichess OAuth token](https://github.com/lichess-bot-devs/lichess-bot/wiki/How-to-create-a-Lichess-OAuth-token)
-3. [Setup the engine](https://github.com/lichess-bot-devs/lichess-bot/wiki/Setup-the-engine)
-4. [Configure lichess-bot](https://github.com/lichess-bot-devs/lichess-bot/wiki/Configure-lichess-bot)
-5. [Upgrade to a BOT account](https://github.com/lichess-bot-devs/lichess-bot/wiki/Upgrade-to-a-BOT-account)
-6. [Run lichess-bot](https://github.com/lichess-bot-devs/lichess-bot/wiki/How-to-Run-lichess%E2%80%90bot)
+1. **Python 3.11+** (проверено на 3.13 и 3.14). Зависимости: `chess`, `PyYAML`,
+   `requests`, `backoff`, `rich` — `start.ps1` поставит их сам, если их нет.
+2. **Токен lichess** для аккаунта BestBotAtomic:
+   - откройте <https://lichess.org/account/oauth/token/create?scopes[]=bot:play&description=BestBotAtomic>,
+   - оставьте только галочку **`bot:play`**, нажмите «Create»,
+   - скопируйте токен в файл **`token.txt`** в этой папке — одной строкой, без кавычек.
+3. Запустите **`start.cmd`** (двойной клик).
 
-## Advanced options
-- [Create a homemade engine](https://github.com/lichess-bot-devs/lichess-bot/wiki/Create-a-homemade-engine)
-- [Add extra customizations](https://github.com/lichess-bot-devs/lichess-bot/wiki/Extra-customizations)
+При первом запуске скрипт скачает движки и сети (~400 МБ) в `engines/` и запустит бота.
 
-<br />
+### Что делает бот после запуска
 
-## Acknowledgements
-Thanks to the Lichess team, especially T. Alexander Lystad and Thibault Duplessis for working with the LeelaChessZero team to get this API up. Thanks to [Niklas Fiekas](https://github.com/niklasf) and his [python-chess](https://github.com/niklasf/python-chess) code which allows engine communication seamlessly.
+- принимает вызовы **людей и ботов** на все варианты, время от 15 секунд до 30 минут;
+- если простаивает 15 минут — сам вызывает подходящего бота
+  (`matchmaking.challenge_timeout`), режим по умолчанию — *casual*;
+- пишет приветствие в чат и сохраняет PGN в `game_records/`;
+- живёт в консоли: остановить — `Ctrl+C`.
 
-## License
-lichess-bot is licensed under the AGPLv3 (or any later version at your option). Check out the [LICENSE file](https://github.com/lichess-bot-devs/lichess-bot/blob/master/LICENSE) for the full text.
+### Апгрейд до BOT-аккаунта
 
-## Citation
-If this software has been used for research purposes, please cite it using the "Cite this repository" menu on the right sidebar. For more information, check the [CITATION file](https://github.com/lichess-bot-devs/lichess-bot/blob/master/CITATION.cff).
+Аккаунт BestBotAtomic **уже поднят до BOT**. Для нового аккаунта это делается
+один раз и **необратимо**:
+
+```
+start.cmd -Upgrade
+```
+
+После апгрейда играть этим аккаунтом вручную нельзя, только ботом.
+
+---
+
+## Проверки и матчи (без запуска бота)
+
+```powershell
+# Все ли движки, опции и сети на месте для каждого варианта
+python tools/test_all_variants.py
+
+# Или через launcher
+start.cmd -SelfTest
+
+# Матч двух движков в конкретном варианте
+python tools/match.py --variant atomic `
+    --a engines/fairy-stockfish-largeboard-dev-bmi2.exe --a-eval engines/atomic-2cf13ff256cc.nnue `
+    --b engines/atomic-stockfish-windows-x86-64-bmi2.exe --games 40 --movetime 400
+```
+
+Результаты наших матчей (`tools/match.py`, 400 мс/ход, 4 потока):
+
+| Матч | Счёт |
+| --- | --- |
+| Atomic-Stockfish vs Fairy-Stockfish 14 LB + atomic-NNUE | **40 : 0** |
+| Atomic-Stockfish vs Fairy-Stockfish 16 (dev) + atomic-NNUE | **20 : 0** |
+
+---
+
+## Структура папки
+
+```
+config.yml                  настройки бота (движки по вариантам, вызовы, приветствия)
+start.cmd / start.ps1       запуск: токен из token.txt, проверка движков, старт
+token.txt                   ваш токен (в .gitignore, в git не попадёт)
+lichess-bot.py, lib/        сам lichess-bot
+engines/                    движки и нейросети (скачиваются, в .gitignore)
+game_records/               PGN сыгранных партий
+lichess_bot_auto_logs/      логи запусков
+docs/                       документация lichess-bot (upstream)
+tools/
+  get_engines.py            скачать/докачать все движки и сети
+  test_all_variants.py      проверка «движок+опции+сеть+легальный ход» по вариантам
+  match.py                  матч двух движков в заданном варианте
+  uci.py                    минимальный UCI-клиент для тестов
+  variants.py               соответствие вариантов lichess и python-chess
+```
+
+---
+
+## Настройка
+
+Всё в `config.yml`. Главное:
+
+- `engine.per_variant` — какой движок и какие UCI-опции играют каждый вариант.
+  `uci_options` базовой секции `engine` объединяются с опциями варианта, поэтому
+  в варианте указывают только отличия (например, свой `EvalFile`).
+  Важно: в базовых `uci_options` должны быть только опции, которые понимают **все**
+  движки (`Threads`, `Hash`, `Move Overhead`), — python-chess падает на неизвестной опции.
+- `challenge` — какие вызовы принимать (`variants`, `time_controls`, лимиты времени,
+  casual/rated, рейтинги).
+- `matchmaking` — вызовы другим ботам (`challenge_timeout`, режим, разброс рейтинга).
+- `engine.uci_options` — `Threads: 16`, `Hash: 2048` под эту машину
+  (i7-12700H: 20 логических ядер, 16 ГБ ОЗУ). На другой машине поправьте.
+
+Ограничение lichess: бот может играть **100 партий в день против ботов**;
+партии с людьми не ограничены.
+
+---
+
+## Что изменено по сравнению с lichess-bot
+
+1. `lib/engine_wrapper.py` — добавлены `VARIANT_KEYS`, `variant_key()` и
+   `engine_settings()`; `create_engine()` берёт движок под вариант партии из
+   `engine.per_variant`.
+2. `lib/config.py` — проверка секции `engine.per_variant` при старте (движки на
+   месте, ключи вариантов известны) и чтение `config.yml` в UTF-8 (иначе русский
+   текст в конфиге ломает загрузку на Windows с cp1251).
+3. `config.yml` — конфигурация под все варианты и выбранные движки.
+4. `start.cmd`, `start.ps1`, `tools/*` — запуск, самопроверка, матчи, загрузка движков.
+
+Остальной код lichess-bot не изменялся, обновления upstream остаются совместимыми
+(кроме перечисленных мест).
+
+---
+
+## Если что-то не работает
+
+| Симптом | Что делать |
+| --- | --- |
+| «Не найден токен Lichess» | положить токен в `token.txt` (одна строка, без кавычек) |
+| «is not a bot account» | `start.cmd -Upgrade` (необратимо) |
+| «The engine … does not exist» | `python tools/get_engines.py` |
+| Движок ругается на опцию | у варианта в `config.yml` есть опция, которой нет у движка — уберите её |
+| Бот отваливается по времени | увеличьте `move_overhead` и `Move Overhead`, уменьшите `Threads` |
+| Не грузится нейросеть | проверьте целостность файла: `python tools/test_all_variants.py` |
+| Хочется сильнее в atomic | ничего не менять: Atomic-Stockfish уже сильнейший из проверенных |
+
+Логи: `lichess_bot_auto_logs/` и файл, указанный launcher'ом (`-l`).
+
+---
+
+## Лицензия и благодарности
+
+- Проект распространяется на условиях **GPL-3.0**, как и lichess-bot
+  (см. `LICENSE`), потому что является его производной.
+- [lichess-bot](https://github.com/lichess-bot-devs/lichess-bot) — каркас бота.
+- [Atomic-Stockfish](https://github.com/Belzedar94/Atomic-Stockfish) — atomic-движок.
+- [Stockfish](https://github.com/official-stockfish/Stockfish) — классика.
+- [Fairy-Stockfish](https://github.com/fairy-stockfish/Fairy-Stockfish) и
+  [вариантные сети](https://fairy-stockfish.github.io/nnue/) — остальные варианты.
+- [python-chess](https://github.com/niklasf/python-chess) — правила и протокол.

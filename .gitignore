@@ -1,11 +1,23 @@
-*.yml
-**/__pycache__
+# Секреты и локальные данные
+token.txt
+*.txt
+*.log
+*.pgn
+
+# Конфиг бота — часть проекта, его коммитим
+!config.yml
+
+# Скачанные движки и нейросети (~400 МБ) — их ставит tools/get_engines.py
 /engines/*
 !/engines/README.md
-lichess_bot_auto_logs/*
+
+# Локальные артефакты
+/.venv/
+/.pylibs/
+/.tmp/
+/game_records/
+/lichess_bot_auto_logs/
+**/__pycache__
 .vscode/*
 .vs/*
-*.pgn
-*.log
-*.txt
 TEMP/*

@@ -11,6 +11,11 @@ from lib.timer import minutes, days
 
 logger = logging.getLogger(__name__)
 
+# BestBotAtomic: ключи вариантов, допустимые в `engine:per_variant`
+# (совпадают с идентификаторами вариантов в API lichess).
+KNOWN_VARIANTS = ["standard", "fromPosition", "chess960", "antichess", "atomic",
+                  "crazyhouse", "horde", "kingOfTheHill", "racingKings", "threeCheck"]
+
 
 class Configuration:
     """The config or a sub-config that the bot uses."""
@@ -308,6 +313,25 @@ def validate_config(CONFIG: CONFIG_DICT_TYPE) -> None:
     config_assert(os.access(engine, os.X_OK) or CONFIG["engine"]["protocol"] == "homemade",
                   f"The engine {engine} doesn't have execute (x) permission. Try: chmod +x {engine}")
 
+    # BestBotAtomic: проверяем движки, назначенные на отдельные варианты
+    # (секция `engine:per_variant`), чтобы они были на месте до начала партий.
+    per_variant = CONFIG["engine"].get("per_variant") or {}
+    config_assert(isinstance(per_variant, dict),
+                  "`engine:per_variant` must be a set of key-value pairs (variant name -> engine settings).")
+    for variant_name, override in per_variant.items():
+        config_assert(isinstance(override, dict),
+                      f"`engine:per_variant:{variant_name}` must be a set of key-value pairs.")
+        if variant_name not in KNOWN_VARIANTS:
+            logger.warning(f"`engine:per_variant:{variant_name}` is not a known lichess variant key. "
+                           f"Known keys: {', '.join(KNOWN_VARIANTS)}.")
+        if override.get("protocol", CONFIG["engine"]["protocol"]) == "homemade":
+            continue
+        variant_dir = override.get("dir", CONFIG["engine"]["dir"])
+        variant_engine = os.path.join(variant_dir, override.get("name", CONFIG["engine"]["name"]))
+        config_assert(os.path.isfile(variant_engine),
+                      f"The engine for variant `{variant_name}` does not exist: {variant_engine}. "
+                      f"Run `python tools/get_engines.py` to download the engines.")
+
     if CONFIG["engine"]["protocol"] == "xboard":
         for section, subsection in (("online_moves", "online_egtb"),
                                     ("lichess_bot_tbs", "syzygy"),
@@ -442,7 +466,9 @@ def load_config(config_file: str) -> Configuration:
     :param config_file: The filename of the config (usually `config.yml`).
     :return: A `Configuration` object containing the config.
     """
-    with open(config_file) as stream:
+    # BestBotAtomic: читаем конфиг всегда в UTF-8, иначе на Windows с кодировкой
+    # cp1251 русские комментарии/приветствия в config.yml ломают загрузку.
+    with open(config_file, encoding="utf-8") as stream:
         try:
             CONFIG = yaml.safe_load(stream)
         except Exception:

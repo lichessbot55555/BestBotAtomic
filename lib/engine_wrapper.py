@@ -31,6 +31,55 @@ logger = logging.getLogger(__name__)
 
 out_of_online_opening_book_moves: Counter[str] = Counter()
 
+# BestBotAtomic: названия вариантов lichess -> ключи секции `engine:per_variant:`
+# (ключи совпадают с идентификаторами вариантов в API lichess).
+VARIANT_KEYS: dict[str, str] = {
+    "standard": "standard",
+    "from position": "fromPosition",
+    "chess960": "chess960",
+    "antichess": "antichess",
+    "atomic": "atomic",
+    "crazyhouse": "crazyhouse",
+    "horde": "horde",
+    "king of the hill": "kingOfTheHill",
+    "racing kings": "racingKings",
+    "three-check": "threeCheck",
+}
+
+
+def variant_key(game: model.Game) -> str:
+    """Ключ варианта для `engine:per_variant` (пустая строка, если вариант неизвестен)."""
+    return VARIANT_KEYS.get(game.variant_name.strip().lower(), "")
+
+
+def engine_settings(engine_config: Configuration, game: model.Game | None = None) -> Configuration:
+    """
+    Настройки движка для конкретной партии.
+
+    Базовые настройки берутся из секции `engine:`. Если для варианта партии есть
+    секция `engine:per_variant:<ключ>:`, её значения перекрывают базовые (а
+    `uci_options` объединяются). Так один процесс бота играет atomic
+    Atomic-Stockfish'ем, классику — Stockfish, остальные варианты —
+    Fairy-Stockfish со своей нейросетью на каждый вариант.
+    """
+    base = dict(engine_config.engine.items())
+    per_variant = base.pop("per_variant", None) or {}
+    if game is None or not isinstance(per_variant, dict):
+        return Configuration(base)
+
+    override = per_variant.get(variant_key(game))
+    if not isinstance(override, dict):
+        return Configuration(base)
+
+    merged = dict(base)
+    for name, value in override.items():
+        if name == "uci_options":
+            merged[name] = {**(base.get("uci_options") or {}), **(value or {})}
+        else:
+            merged[name] = value
+    logger.info(f"Engine for variant {game.variant_name}: {merged.get('name')}")
+    return Configuration(merged)
+
 
 def create_engine(engine_config: Configuration, game: model.Game | None = None) -> EngineWrapper:
     """
@@ -42,7 +91,7 @@ def create_engine(engine_config: Configuration, game: model.Game | None = None) 
     :param game: The game to create the engine from.
     :return: An engine. Either UCI, XBoard, or Homemade.
     """
-    cfg = engine_config.engine
+    cfg = engine_settings(engine_config, game)
     engine_path = os.path.abspath(os.path.join(cfg.dir, cfg.name))
     engine_type = cfg.protocol
     commands = []

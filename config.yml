@@ -1,0 +1,240 @@
+# ============================================================================
+#  BestBotAtomic — конфигурация lichess-bot
+#  Аккаунт: https://lichess.org/@/BestBotAtomic
+#
+#  Бот играет ВСЕ варианты lichess + классические шахматы, и для каждого
+#  варианта берётся самый сильный движок:
+#    * atomic        -> Atomic-Stockfish (встроенная atomic-нейросеть);
+#                       матч в этом проекте: 40:0 против Fairy-Stockfish+NNUE;
+#    * standard /
+#      chess960 /
+#      fromPosition  -> официальный Stockfish 19;
+#    * antichess, crazyhouse, horde, kingOfTheHill, racingKings, threeCheck
+#                    -> Fairy-Stockfish + нейросеть конкретного варианта.
+#
+#  Токен здесь НЕ хранится: start.ps1 читает его из token.txt и передаёт через
+#  переменную окружения LICHESS_BOT_TOKEN (штатный способ lichess-bot).
+# ============================================================================
+
+token: "PASTE_YOUR_TOKEN_HERE"     # Lichess OAuth2 Token (scope: bot:play).
+url: "https://lichess.org/"        # Lichess base URL.
+
+# ------------------------------- ДВИЖОК -------------------------------------
+engine:
+  dir: "./engines/"                # Папка с движками.
+  name: "fairy-stockfish-largeboard-dev-bmi2.exe"  # Запасной движок (понимает все варианты).
+  debug: false                     # true — логировать всё общение с движком.
+  working_dir: ""                  # Пусто = папка бота (относительные пути к .nnue работают).
+  protocol: "uci"                  # "uci", "xboard" или "homemade".
+  ponder: true                     # Думать на времени соперника.
+
+  # Базовые UCI-опции. Здесь ТОЛЬКО то, что поддерживают все три движка
+  # (Fairy-Stockfish, Stockfish, Atomic-Stockfish), иначе python-chess
+  # откажется отправлять неизвестную опцию.
+  # Вариант движку передаёт сам lichess-bot (UCI_Variant / UCI_Chess960).
+  uci_options:
+    Move Overhead: 100             # Мс запаса на сеть внутри движка.
+    Threads: 16                    # Потоки (у машины 20 логических ядер, 14 физ.).
+    Hash: 2048                     # Память движка, МБ (ОЗУ 16 ГБ).
+
+  # --- Какой движок играет какой вариант -----------------------------------
+  per_variant:
+    # Классика и её родственники: официальный Stockfish 19 (сильнейший в стандарте).
+    standard:
+      name: "stockfish-windows-x86-64-universal.exe"
+      uci_options:
+        UCI_ShowWDL: true
+    chess960:
+      name: "stockfish-windows-x86-64-universal.exe"
+      uci_options:
+        UCI_ShowWDL: true
+    fromPosition:
+      name: "stockfish-windows-x86-64-universal.exe"
+      uci_options:
+        UCI_ShowWDL: true
+
+    # Атомные шахматы: специализированный движок со встроенной нейросетью.
+    atomic:
+      name: "atomic-stockfish-windows-x86-64-bmi2.exe"
+      uci_options:
+        Move Overhead: 100         # У него нет UCI_ShowWDL — не добавлять!
+
+    # Остальные варианты: Fairy-Stockfish + нейросеть этого варианта.
+    antichess:
+      name: "fairy-stockfish-largeboard-dev-bmi2.exe"
+      uci_options:
+        EvalFile: "engines/antichess-dd3cbe53cd4e.nnue"
+        UCI_ShowWDL: true
+    crazyhouse:
+      name: "fairy-stockfish-largeboard-dev-bmi2.exe"
+      uci_options:
+        EvalFile: "engines/crazyhouse-8ebf84784ad2.nnue"
+        UCI_ShowWDL: true
+    horde:
+      name: "fairy-stockfish-largeboard-dev-bmi2.exe"
+      uci_options:
+        EvalFile: "engines/horde-28173ddccabe.nnue"
+        UCI_ShowWDL: true
+    kingOfTheHill:
+      name: "fairy-stockfish-largeboard-dev-bmi2.exe"
+      uci_options:
+        EvalFile: "engines/kingofthehill-978b86d0e6a4.nnue"
+        UCI_ShowWDL: true
+    racingKings:
+      name: "fairy-stockfish-largeboard-dev-bmi2.exe"
+      uci_options:
+        EvalFile: "engines/racingkings-636b95f085e3.nnue"
+        UCI_ShowWDL: true
+    threeCheck:
+      name: "fairy-stockfish-largeboard-dev-bmi2.exe"
+      uci_options:
+        EvalFile: "engines/3check-cb5f517c228b.nnue"
+        UCI_ShowWDL: true
+
+  # Дебютные книги не используются: нейросети сильнее.
+  polyglot:
+    enabled: false
+
+  draw_or_resign:
+    resign_enabled: false          # В atomic сдача по оценке опасна — выключено.
+    resign_score: -1000
+    resign_for_egtb_minus_two: true
+    resign_moves: 3
+    offer_draw_enabled: true
+    offer_draw_score: 0
+    offer_draw_for_egtb_zero: true
+    offer_draw_moves: 10
+    offer_draw_pieces: 10
+
+  online_moves:
+    max_out_of_book_moves: 10
+    max_retries: 2
+    chessdb_book:
+      enabled: false
+      min_time: 20
+      max_time: 10800
+      move_quality: "good"
+      min_depth: 20
+    lichess_cloud_analysis:
+      enabled: false
+      min_time: 20
+      max_time: 10800
+      move_quality: "best"
+      max_score_difference: 50
+      min_depth: 20
+      min_knodes: 0
+    lichess_opening_explorer:
+      enabled: false
+      min_time: 20
+      max_time: 10800
+      source: "masters"
+      player_name: ""
+      sort: "winrate"
+      min_games: 10
+    online_egtb:
+      enabled: true                # Идеальные эндшпили (у lichess есть таблицы
+      min_time: 10                 # для standard, antichess и atomic).
+      max_time: 10800
+      max_pieces: 6
+      source: "lichess"
+      move_quality: "best"
+
+  lichess_bot_tbs:
+    syzygy:
+      enabled: false               # Локальных таблиц нет — не нужны.
+      paths:
+        - "engines/syzygy"
+      max_pieces: 7
+      move_quality: "best"
+    gaviota:
+      enabled: false
+      paths:
+        - "engines/gaviota"
+      max_pieces: 5
+      min_dtm_to_consider_as_wdl_1: 120
+      move_quality: "best"
+
+# --------------------------- ОБЩИЕ ПАРАМЕТРЫ --------------------------------
+abort_time: 30                     # Отменять партию, если соперник молчит (первые 6 ходов).
+fake_think_time: false
+rate_limiting_delay: 0
+move_overhead: 500                 # Мс, вычитаемые из часов на каждый ход.
+max_takebacks_accepted: 0
+quit_after_all_games_finish: false
+
+correspondence:
+  move_time: 60
+  checkin_period: 300
+  disconnect_time: 150
+  ponder: false
+
+# ------------------------------ ВЫЗОВЫ --------------------------------------
+challenge:
+  concurrency: 1                   # Одна партия за раз: все ядра одному движку.
+  games_reserved_for_humans: 0
+  sort_by: "best"                  # "best" или "first".
+  preference: "none"
+  accept_bot: true                 # Принимать вызовы других ботов.
+  only_bot: false
+  max_increment: 20
+  min_increment: 0
+  max_base: 1800
+  min_base: 15                     # Не играть совсем короткие 1+0.
+  variants:                        # ВСЕ варианты lichess.
+    - standard
+    - fromPosition
+    - chess960
+    - antichess
+    - atomic
+    - crazyhouse
+    - horde
+    - kingOfTheHill
+    - racingKings
+    - threeCheck
+  time_controls:
+    - bullet
+    - blitz
+    - rapid
+    - classical
+  modes:
+    - casual
+    - rated
+  min_rating: 0
+  max_rating: 4000
+  bullet_requires_increment: true
+  max_simultaneous_games_per_user: 3
+
+# ------------------------------ ПРИВЕТСТВИЯ ---------------------------------
+greeting:
+  hello: "Привет, {opponent}! Я {me} — бот. Любой вариант, любое время. Удачи!"
+  goodbye: "Спасибо за игру!"
+  hello_spectators: "Привет! Я {me}. Пишите !help, чтобы увидеть команды."
+  goodbye_spectators: "Спасибо, что смотрели!"
+
+# ------------------------------- PGN ----------------------------------------
+pgn_directory: "game_records"
+pgn_file_grouping: "all"
+
+# --------------------------- ВЫЗОВ ДРУГИХ БОТОВ -----------------------------
+matchmaking:
+  allow_matchmaking: true          # Сам вызывает других ботов, когда простаивает.
+  allow_during_games: false
+  challenge_variant: "random"      # Вариант выбирается случайно из challenge.variants.
+  challenge_timeout: 15            # Через 15 минут простоя — новый вызов.
+  challenge_initial_time:
+    - 60
+    - 120
+    - 180
+    - 300
+  challenge_increment:
+    - 0
+    - 1
+    - 2
+    - 3
+  # Явные границы рейтинга: пока у бота нет рейтинга, opponent_rating_difference
+  # считается от условных 3000 и отсекает половину ботов.
+  opponent_min_rating: 600
+  opponent_max_rating: 4000
+  rating_preference: "none"
+  challenge_mode: "rated"          # Рейтинговые игры: другие боты их принимают охотнее.
+  challenge_filter: "fine"
