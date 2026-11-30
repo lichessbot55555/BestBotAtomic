@@ -19,7 +19,8 @@ kingOfTheHill, racingKings, threeCheck, chess960, fromPosition) **и класс�
 | --- | --- | --- | --- |
 | **atomic** | **Atomic-Stockfish** (dev-сборка от 2026-11-22) | встроенная atomic-NNUE (`atomic-ft5-0p8B.nnue`) | Специализированный atomic-движок на современном Stockfish. В матчах этого проекта выиграл **40:0** у Fairy-Stockfish 14 + atomic-NNUE и **20:0** у Fairy-Stockfish 16 + atomic-NNUE. Плюс Fairy-Stockfish играет в *другую* версию atomic: на lichess бьющая фигура взрывается и король не может бить, а FSF такие ходы делает (ловили в матчах) |
 | **standard**, **chess960**, **fromPosition** | **Stockfish 19** (официальный) | встроенная | Классика — сильнейший движок мира; Fairy-Stockfish в стандарте примерно на 100 Эло слабее |
-| **antichess**, **crazyhouse**, **horde**, **kingOfTheHill**, **racingKings**, **threeCheck** | **Fairy-Stockfish 16** (dev, largeboards bmi2) | `antichess-…`, `crazyhouse-…`, `horde-…`, `kingofthehill-…`, `racingkings-…`, `3check-…` | Fairy-Stockfish — сильнейший движок в этих вариантах, а вариантная NNUE даёт от +200 до +1100 Эло к обычной оценке (официальный список сетей: <https://fairy-stockfish.github.io/nnue/>) |
+| **horde** | **Horde-Stockfish** 1.0.0 | встроенная (Horde Run 6B) | Специализированный движок на современном Stockfish. Матч этого проекта: 0:12 Fairy-Stockfish 16 + horde-сеть против него, после перехода на него — 3-1-4 (равенство) |
+| **antichess**, **crazyhouse**, **kingOfTheHill**, **racingKings**, **threeCheck** | **Fairy-Stockfish 16** (dev, largeboards bmi2) | `antichess-…`, `crazyhouse-…`, `kingofthehill-…`, `racingkings-…`, `3check-…` | Fairy-Stockfish — сильнейший движок в этих вариантах, а вариантная NNUE даёт от +200 до +1100 Эло к обычной оценке (официальный список сетей: <https://fairy-stockfish.github.io/nnue/>) |
 
 Нейросети лежат отдельными файлами `.nnue`, их скачивает `tools/get_engines.py`.
 
@@ -75,6 +76,8 @@ kingOfTheHill, racingKings, threeCheck, chess960, fromPosition) **и класс�
 пишутся 2 лучших хода с весами по оценке. Поэтому книга не уводит бота в
 сомнительные варианты, а в пуле экономит время на дебюте.
 
+- Для классики первой идёт книга `gm2001.bin` (проверенный GM-дебютник, 475 КБ),
+  затем наша `standard.bin`.
 - Формат — стандартный Polyglot, файлы в `engines/books/*.bin`
   (`standard`, `atomic`, `antichess`, `crazyhouse`, `horde`, `kingofthehill`,
   `racingkings`, `3check`).

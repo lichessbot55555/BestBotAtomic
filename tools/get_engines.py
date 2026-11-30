@@ -41,6 +41,10 @@ SF_ZIP = ("https://github.com/official-stockfish/Stockfish/releases/download/sf_
           "stockfish-windows-x86-64-universal.zip")
 SF_ZIP_MEMBER = "stockfish/stockfish-windows-x86-64-universal.exe"
 
+# Horde-Stockfish: специализированный движок для horde со встроенной нейросетью.
+HORDE_ZIP = ("https://github.com/Belzedar94/Horde-Stockfish/releases/download/v1.0.0/"
+             "Horde-Stockfish-1.0.0-windows-x86-64-bmi2.zip")
+
 # Сети Fairy-Stockfish (официальный список: https://fairy-stockfish.github.io/nnue/)
 NETS = {
     "atomic-net": ("atomic-2cf13ff256cc.nnue", "1bC7T3iDft8Kbuxlu3Vm2fERxk7cOSoDy"),
@@ -118,6 +122,8 @@ def build_plan() -> dict[str, tuple[str, callable]]:
         plan["atomic-stockfish"] = ("atomic-stockfish-windows-x86-64-bmi2.exe",
                                     lambda dst: download(ASF_ROLLING, dst))
         plan["stockfish"] = ("stockfish-windows-x86-64-universal.exe", fetch_stockfish_zip)
+        plan["horde-stockfish"] = ("horde-stockfish.exe",
+                                   lambda dst: fetch_nightly_zip(HORDE_ZIP, dst, "horde-stockfish"))
     else:
         plan["fairy-stockfish"] = ("fairy-stockfish-largeboard-dev-bmi2",
                                    lambda dst: download(FSF_NIGHTLY.replace("windows", "linux"), dst))

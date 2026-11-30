@@ -56,8 +56,13 @@ def engine_options(engine: UciEngine, threads: int, hash_mb: int,
 
 
 def play_game(white: UciEngine, black: UciEngine, variant_key: str, movetime_ms: int,
-              opening_plies: int, rng: random.Random) -> tuple[str, str]:
-    """Сыграть партию. Возвращает (победитель, причина); победитель 'white'/'black'/'draw'."""
+              opening_plies: int, rng: random.Random,
+              clock_ms: int | None = None, increment_ms: int = 0) -> tuple[str, str]:
+    """Сыграть партию. Возвращает (победитель, причина); победитель 'white'/'black'/'draw'.
+
+    Если задан clock_ms, играем с настоящими часами (например 30+0): движок сам
+    распоряжается временем, и проигрыш по времени — такое же поражение, как в игре.
+    """
     board = variants.board_for(variant_key)
     max_plies = MAX_PLIES.get(variant_key, DEFAULT_MAX_PLIES)
 
@@ -67,10 +72,23 @@ def play_game(white: UciEngine, black: UciEngine, variant_key: str, movetime_ms:
             break
         board.push(rng.choice(moves))
 
+    remaining = {chess.WHITE: clock_ms or 0, chess.BLACK: clock_ms or 0}
+
     while not board.is_game_over() and len(board.move_stack) < max_plies:
         engine = white if board.turn == chess.WHITE else black
-        move_uci = engine.play(board.fen(), movetime_ms)
         loser = "black" if board.turn == chess.WHITE else "white"
+        started = time.monotonic()
+        if clock_ms is None:
+            move_uci = engine.play(board.fen(), movetime_ms)
+        else:
+            move_uci = engine.play_with_clock(board.fen(), remaining[chess.WHITE], remaining[chess.BLACK],
+                                              increment_ms, increment_ms)
+        spent_ms = (time.monotonic() - started) * 1000
+        if clock_ms is not None:
+            remaining[board.turn] -= spent_ms
+            if remaining[board.turn] < 0:
+                return loser, f"{engine.name}: флаг (время вышло)"
+            remaining[board.turn] += increment_ms
         if not move_uci or move_uci == "(none)":
             return loser, f"{engine.name}: нет хода"
         try:

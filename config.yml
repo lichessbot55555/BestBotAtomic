@@ -81,10 +81,9 @@ engine:
         EvalFile: "engines/crazyhouse-8ebf84784ad2.nnue"
         UCI_ShowWDL: true
     horde:
-      name: "fairy-stockfish-largeboard-dev-bmi2.exe"
+      name: "horde-stockfish.exe"
       uci_options:
-        EvalFile: "engines/horde-28173ddccabe.nnue"
-        UCI_ShowWDL: true
+        UCI_ShowWDL: true          # Нейросеть встроена в движок (Horde Run 6B).
     kingOfTheHill:
       name: "fairy-stockfish-largeboard-dev-bmi2.exe"
       uci_options:
@@ -109,6 +108,7 @@ engine:
     enabled: true
     book:
       standard:
+        - engines/books/gm2001.bin
         - engines/books/standard.bin
       atomic:
         - engines/books/atomic.bin

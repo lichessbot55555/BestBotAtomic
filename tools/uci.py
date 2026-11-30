@@ -98,6 +98,20 @@ class UciEngine:
         parts = best.split(" ")
         return parts[1] if len(parts) > 1 else ""
 
+    def play_with_clock(self, board_fen: str, white_ms: int, black_ms: int,
+                        white_inc: int = 0, black_inc: int = 0) -> str:
+        """Ход с настоящими часами: движок сам решает, сколько думать.
+
+        Так проверяется реальное поведение в пуле (30+0), где важно не только
+        качество хода, но и умение уложиться во время.
+        """
+        self.send(f"position fen {board_fen}")
+        self.send(f"go wtime {white_ms} btime {black_ms} winc {white_inc} binc {black_inc}")
+        answers = self.read_until("bestmove", timeout=300)
+        best = next((line for line in answers if line.startswith("bestmove")), "")
+        parts = best.split(" ")
+        return parts[1] if len(parts) > 1 else ""
+
     def quit(self) -> None:
         try:
             self.send("quit")
