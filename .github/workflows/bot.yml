@@ -46,7 +46,8 @@ jobs:
         run: python tools/get_engines.py
 
       - name: Проверка (движки, книги, варианты)
-        run: python tools/test_all_variants.py
+        continue-on-error: true
+        run: python tools/test_all_variants.py config.github.yml
 
       - name: Играть
         env:

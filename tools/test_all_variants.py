@@ -177,8 +177,16 @@ def check_books_and_tables(config) -> list[str]:
 
 
 def main() -> int:
-    config = load_config("config.yml")
-    only = sys.argv[1].strip() if len(sys.argv) > 1 else ""
+    args = [arg for arg in sys.argv[1:] if not arg.startswith("-")]
+    config_path = "config.yml"
+    only = ""
+    for arg in args:
+        if arg.endswith((".yml", ".yaml")):
+            config_path = arg
+        else:
+            only = arg
+    print(f"Конфиг: {config_path}")
+    config = load_config(config_path)
     wanted = list(config.challenge.variants)
     if only:
         wanted = [only]
