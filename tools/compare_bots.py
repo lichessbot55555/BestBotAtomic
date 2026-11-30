@@ -58,6 +58,16 @@ THEIR_NETS = {
 }
 
 
+# Их настройки движков «как развёрнуто» (из config.yml их репозиториев).
+THEIR_OPTIONS = {
+    "standard": {"Threads": 1, "Hash": 256, "Move Overhead": 200},
+    "fromPosition": {"Threads": 1, "Hash": 256, "Move Overhead": 200},
+    "chess960": {"Threads": 1, "Hash": 256, "Move Overhead": 200},
+    "atomic": {"Threads": 3, "Hash": 1024, "Move Overhead": 300},
+    "horde": {"Threads": 3, "Hash": 1024, "Move Overhead": 300},
+}
+
+
 class FakeGame:
     def __init__(self, variant_name: str) -> None:
         self.variant_name = variant_name
@@ -78,7 +88,8 @@ def their_engine(variant_key: str) -> tuple[str, str | None]:
 
 def run_variant(config, variant_key: str, games: int, movetime: int,
                 threads: int, hash_mb: int, opening_plies: int,
-                clock_ms: int | None = None, increment_ms: int = 0) -> dict:
+                clock_ms: int | None = None, increment_ms: int = 0,
+                as_deployed: bool = False) -> dict:
     """Сыграть матч по одному варианту и вернуть статистику.
 
     Если задан clock_ms — играем с настоящими часами (например 30+0), иначе
@@ -98,7 +109,13 @@ def run_variant(config, variant_key: str, games: int, movetime: int,
             our_full[name] = value
     engine_ours.initialize(our_full)
     engine_theirs = UciEngine(their_path)
-    engine_theirs.initialize(match.engine_options(engine_theirs, threads, hash_mb, their_net, board))
+    their_full = match.engine_options(engine_theirs, threads, hash_mb, their_net, board)
+    if as_deployed:
+        # Берём их реальные настройки из конфига их ботов (Threads/Hash/Overhead).
+        for name, value in THEIR_OPTIONS.get(variant_key, {}).items():
+            if engine_theirs.supports(name):
+                their_full[name] = value
+    engine_theirs.initialize(their_full)
 
     rng = random.Random(hash(variant_key) & 0xFFFF)
     score = 0.0
@@ -158,6 +175,8 @@ def main() -> int:
     parser.add_argument("--clock", type=int, default=0,
                         help="играть с часами: столько секунд на партию (например 30 для 30+0)")
     parser.add_argument("--increment", type=int, default=0, help="добавка секунд на ход")
+    parser.add_argument("--as-deployed", action="store_true",
+                        help="играть их реальными настройками из их конфигов (Threads/Hash/Overhead)")
     args = parser.parse_args()
 
     config = load_config("config.yml")
@@ -176,7 +195,8 @@ def main() -> int:
         result = run_variant(config, variant_key, args.games, args.movetime,
                              args.threads, args.hash, args.opening_plies,
                              clock_ms=args.clock * 1000 if args.clock else None,
-                             increment_ms=args.increment * 1000)
+                             increment_ms=args.increment * 1000,
+                             as_deployed=args.as_deployed)
         results.append(result)
         print(f"    мы {result['wins']} / ничьи {result['draws']} / они {result['losses']} "
               f"-> доля {result['share']:.2f} ({result['elo']:+.0f} Эло), "
