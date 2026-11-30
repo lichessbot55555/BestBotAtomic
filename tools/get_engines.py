@@ -22,6 +22,7 @@ import os
 import platform
 import stat
 import sys
+import tarfile
 import urllib.request
 import zipfile
 
@@ -91,11 +92,12 @@ def fetch_nightly_zip(url: str, destination: str, prefer: str) -> int:
     archive = destination + ".zip"
     download(url, archive)
     with zipfile.ZipFile(archive) as z:
-        members = [m for m in z.namelist() if prefer in m and m.lower().endswith(".exe")]
+        members = [m for m in z.namelist()
+                   if prefer in m and m.lower().endswith((".exe", "bmi2", "largeboards", "modern"))]
         if not members:
             members = [m for m in z.namelist() if m.lower().endswith(".exe")]
         if not members:
-            raise RuntimeError(f"в архиве {archive} нет exe-файлов")
+            raise RuntimeError(f"в архиве {archive} нет подходящих бинарников")
         with z.open(members[0]) as src, open(destination, "wb") as dst:
             dst.write(src.read())
         print(f"    распакован {members[0]}")
@@ -113,6 +115,28 @@ def fetch_stockfish_zip(destination: str) -> int:
     return os.path.getsize(destination)
 
 
+def fetch_from_tar(url: str, destination: str, prefer: str) -> int:
+    """Скачать tar/tar.xz и вытащить бинарник, в имени которого есть prefer."""
+    suffix = ".tar.xz" if url.endswith(".tar.xz") else ".tar"
+    archive = destination + suffix
+    download(url, archive)
+    with tarfile.open(archive, "r:*") as tar:
+        members = [m for m in tar.getmembers()
+                   if m.isfile() and prefer in m.name and not m.name.endswith((".md", ".txt", ".json"))]
+        if not members:
+            members = [m for m in tar.getmembers() if m.isfile() and "/bin/" in m.name]
+        if not members:
+            raise RuntimeError(f"в архиве {archive} не найден бинарник {prefer}")
+        source = tar.extractfile(members[0])
+        if source is None:
+            raise RuntimeError(f"не удалось прочитать {members[0].name}")
+        with open(destination, "wb") as dst:
+            dst.write(source.read())
+        print(f"    распакован {members[0].name}")
+    os.remove(archive)
+    return os.path.getsize(destination)
+
+
 def build_plan() -> dict[str, tuple[str, callable]]:
     """Ключ -> (имя файла, функция загрузки)."""
     plan: dict[str, tuple[str, callable]] = {}
@@ -126,12 +150,16 @@ def build_plan() -> dict[str, tuple[str, callable]]:
                                    lambda dst: fetch_nightly_zip(HORDE_ZIP, dst, "horde-stockfish"))
     else:
         plan["fairy-stockfish"] = ("fairy-stockfish-largeboard-dev-bmi2",
-                                   lambda dst: download(FSF_NIGHTLY.replace("windows", "linux"), dst))
+                                   lambda dst: fetch_nightly_zip(FSF_NIGHTLY.replace("windows", "linux"),
+                                                                 dst, "largeboards"))
         plan["atomic-stockfish"] = ("atomic-stockfish-linux-x86-64-bmi2",
                                     lambda dst: download(ASF_ROLLING_LINUX, dst))
-        plan["stockfish"] = ("stockfish", lambda dst: download(
+        plan["stockfish"] = ("stockfish", lambda dst: fetch_from_tar(
             "https://github.com/official-stockfish/Stockfish/releases/download/sf_19/"
-            "stockfish-ubuntu-x86-64-avx2.tar", dst))
+            "stockfish-ubuntu-x86-64-avx2.tar", dst, "stockfish"))
+        plan["horde-stockfish"] = ("horde-stockfish", lambda dst: fetch_from_tar(
+            "https://github.com/Belzedar94/Horde-Stockfish/releases/download/v1.0.0/"
+            "Horde-Stockfish-1.0.0-linux-x86-64-bmi2.tar.xz", dst, "horde-stockfish"))
     for key, (name, net_id) in NETS.items():
         plan[key] = (name, lambda dst, net_id=net_id: download(
             f"https://drive.google.com/u/0/uc?id={net_id}&export=download", dst))

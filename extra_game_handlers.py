@@ -20,11 +20,15 @@
 from __future__ import annotations
 
 import logging
+import os
 
 from lib import model
 from lib.lichess_types import OPTIONS_TYPE
 
 logger = logging.getLogger(__name__)
+
+# Сколько ядер реально есть (на раннере GitHub их 4, дома 20).
+AVAILABLE_CORES = os.cpu_count() or 1
 
 # Профили по контролю времени lichess (скорость -> UCI-опции).
 SPEED_PROFILES: dict[str, OPTIONS_TYPE] = {
@@ -68,6 +72,10 @@ def game_specific_options(game: model.Game) -> OPTIONS_TYPE:
     :return: опции Threads / Hash / Move Overhead для этой партии.
     """
     options = dict(profile_for_game(game))
+    # Не просим больше потоков, чем есть ядер: дома 20, на раннере GitHub 4.
+    options["Threads"] = max(1, min(int(options["Threads"]), AVAILABLE_CORES))
+    if AVAILABLE_CORES <= 4:
+        options["Hash"] = min(int(options["Hash"]), 256)
     speed = (getattr(game, "speed", "") or "?").strip()
     logger.info(f"Time-control profile for {speed}: Threads={options['Threads']}, "
                 f"Hash={options['Hash']} MB, Move Overhead={options['Move Overhead']} ms")

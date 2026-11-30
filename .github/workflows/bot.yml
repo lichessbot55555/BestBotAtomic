@@ -1,0 +1,68 @@
+name: BestBotAtomic 24/7
+
+# Бот живёт на раннере GitHub: каждый запуск работает ~5.5 часов (лимит задания
+# на GitHub — 6 часов), затем его подхватывает следующий по расписанию.
+# Параллельные запуски запрещены (concurrency), поэтому один и тот же токен
+# никогда не подключается к lichess дважды.
+on:
+  schedule:
+    # каждые 5 часов; concurrency не даст запускам наложиться
+    - cron: "0 */5 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: lichess-bot
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Зависимости
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Кэш движков и книг
+        uses: actions/cache@v4
+        with:
+          path: engines
+          key: engines-v3-${{ runner.os }}
+
+      - name: Скачать движки и нейросети
+        run: python tools/get_engines.py
+
+      - name: Проверка (движки, книги, варианты)
+        run: python tools/test_all_variants.py
+
+      - name: Играть
+        env:
+          LICHESS_BOT_TOKEN: ${{ secrets.LICHESS_BOT_TOKEN }}
+          PYTHONUTF8: "1"
+        run: |
+          # SIGINT — чтобы lichess-bot завершился аккуратно до лимита GitHub.
+          timeout --signal=INT 20500 python lichess-bot.py --config config.github.yml -l bot.log || true
+          echo "---- последние строки лога ----"
+          tail -n 40 bot.log || true
+
+      - name: Сохранить лог
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bot-log
+          path: bot.log
+          if-no-files-found: ignore
+          retention-days: 3

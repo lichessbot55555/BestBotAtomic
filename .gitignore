@@ -10,6 +10,9 @@ token.txt
 # Скачанные движки и нейросети (~400 МБ) — их ставит tools/get_engines.py
 /engines/*
 !/engines/README.md
+# Дебютные книги маленькие (~0.5 МБ) — их коммитим, чтобы они были и в CI
+!/engines/books/
+!/engines/books/*.bin
 
 # Локальные артефакты
 /.venv/
