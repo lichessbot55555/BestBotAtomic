@@ -28,12 +28,12 @@ logger = logging.getLogger(__name__)
 
 # Профили по контролю времени lichess (скорость -> UCI-опции).
 SPEED_PROFILES: dict[str, OPTIONS_TYPE] = {
-    "ultrabullet": {"Threads": 4, "Hash": 128, "Move Overhead": 15},
-    "bullet": {"Threads": 6, "Hash": 256, "Move Overhead": 25},
-    "blitz": {"Threads": 8, "Hash": 512, "Move Overhead": 60},
-    "rapid": {"Threads": 12, "Hash": 1024, "Move Overhead": 80},
-    "classical": {"Threads": 16, "Hash": 2048, "Move Overhead": 100},
-    "correspondence": {"Threads": 16, "Hash": 2048, "Move Overhead": 100},
+    "ultrabullet": {"Threads": 4, "Hash": 128, "Move Overhead": 10},
+    "bullet": {"Threads": 6, "Hash": 256, "Move Overhead": 20},
+    "blitz": {"Threads": 8, "Hash": 512, "Move Overhead": 40},
+    "rapid": {"Threads": 12, "Hash": 1024, "Move Overhead": 60},
+    "classical": {"Threads": 16, "Hash": 2048, "Move Overhead": 80},
+    "correspondence": {"Threads": 16, "Hash": 2048, "Move Overhead": 80},
 }
 
 # Если скорость в данных партии не пришла, определяем профиль по базовому времени

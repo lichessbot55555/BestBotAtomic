@@ -48,20 +48,26 @@ engine:
       name: "stockfish-windows-x86-64-universal.exe"
       uci_options:
         UCI_ShowWDL: true
+        SyzygyPath: "engines/syzygy/standard"
+        SyzygyProbeDepth: 1
     chess960:
       name: "stockfish-windows-x86-64-universal.exe"
       uci_options:
         UCI_ShowWDL: true
+        SyzygyPath: "engines/syzygy/standard"
     fromPosition:
       name: "stockfish-windows-x86-64-universal.exe"
       uci_options:
         UCI_ShowWDL: true
+        SyzygyPath: "engines/syzygy/standard"
 
     # Атомные шахматы: специализированный движок со встроенной нейросетью.
     atomic:
       name: "atomic-stockfish-windows-x86-64-bmi2.exe"
       uci_options:
-        Move Overhead: 25          # У него нет UCI_ShowWDL — не добавлять!
+        Move Overhead: 20          # У него нет UCI_ShowWDL — не добавлять!
+        SyzygyPath: "engines/syzygy/atomic"   # атомные таблицы .atbw/.atbz
+        SyzygyProbeLimit: 5
 
     # Остальные варианты: Fairy-Stockfish + нейросеть этого варианта.
     antichess:
@@ -95,9 +101,33 @@ engine:
         EvalFile: "engines/3check-cb5f517c228b.nnue"
         UCI_ShowWDL: true
 
-  # Дебютные книги не используются: нейросети сильнее.
+  # Дебютные книги Polyglot (.bin). Файлы генерируются нашими же движками:
+  #   python tools/make_books.py
+  # Книга экономит время в пуле (ход из книги — мгновенный) и даёт разнообразие
+  # дебютов. Если файла нет, lichess-bot просто играет движком.
   polyglot:
-    enabled: false
+    enabled: true
+    book:
+      standard:
+        - engines/books/standard.bin
+      atomic:
+        - engines/books/atomic.bin
+      antichess:
+        - engines/books/antichess.bin
+      crazyhouse:
+        - engines/books/crazyhouse.bin
+      horde:
+        - engines/books/horde.bin
+      kingofthehill:
+        - engines/books/kingofthehill.bin
+      racingkings:
+        - engines/books/racingkings.bin
+      3check:
+        - engines/books/3check.bin
+    min_weight: 1
+    selection: "weighted_random"
+    max_depth: 8
+    normalization: "none"
 
   draw_or_resign:
     resign_enabled: false          # В atomic сдача по оценке опасна — выключено.

@@ -749,11 +749,20 @@ def first_move_time(game: model.Game) -> chess.engine.Limit:
 
     :param game: The game that the bot is playing.
     :return: The time to choose the first move.
+
+    BestBotAtomic: раньше здесь жёстко стояло 10 секунд, что разорительно для
+    пули (в 30-секундной партии это треть часов на один ход). Теперь на первый
+    ход уходит не больше 10% начального времени: 30+0 -> 3 c, 60+0 -> 6 c,
+    длинные контроли -> те же 10 c, что и раньше.
     """
-    # Need to hardcode first movetime since Lichess has 30 sec limit.
-    search_time = seconds(10)
-    logger.info(f"Searching for time {sec_str(search_time)} seconds for game {game.id}")
-    return chess.engine.Limit(time=to_seconds(search_time), clock_id="first move")
+    initial = getattr(game, "clock_initial", None)
+    initial_seconds = initial.total_seconds() if initial is not None else 0.0
+    if initial_seconds > 0:
+        search_seconds = min(10.0, max(0.2, initial_seconds * 0.10))
+    else:
+        search_seconds = 10.0
+    logger.info(f"Searching for time {search_seconds:.2f} seconds for game {game.id} (first move)")
+    return chess.engine.Limit(time=search_seconds, clock_id="first move")
 
 
 def game_clock_time(board: chess.Board,
@@ -805,6 +814,10 @@ def get_book_move(board: chess.Board, game: model.Game,
     books = polyglot_cfg.book.lookup(variant)
 
     for book in books:
+        # BestBotAtomic: отсутствующий файл книги не должен ломать партию.
+        if not os.path.isfile(book):
+            logger.warning(f"Opening book {book} not found, playing without it")
+            continue
         with chess.polyglot.open_reader(book) as reader:
             try:
                 selection = polyglot_cfg.selection

@@ -140,6 +140,42 @@ def check_variant(config, variant_key: str) -> list[str]:
     return problems
 
 
+def check_books_and_tables(config) -> list[str]:
+    """Проверить дебютные книги и таблицы эндшпилей."""
+    problems: list[str] = []
+
+    polyglot = config.engine.lookup("polyglot")
+    if polyglot and polyglot.enabled:
+        books = dict(polyglot.lookup("book").items()) if polyglot.lookup("book") else {}
+        for variant, paths in books.items():
+            for path in (paths if isinstance(paths, list) else [paths]):
+                if not os.path.isfile(path):
+                    problems.append(f"книга {path} для {variant} не найдена (python tools/make_books.py)")
+                    continue
+                size = os.path.getsize(path)
+                # Запись Polyglot — 16 байт.
+                print(f"  книга {os.path.basename(path)} ({variant}): {size // 16} записей, {size / 1024:.1f} КБ")
+    else:
+        print("  дебютные книги выключены")
+
+    seen_paths: dict[str, int] = {}
+    for variant in variants.VARIANT_KEYS:
+        settings = engine_wrapper.engine_settings(config, FakeGame(variants.LICHESS_NAMES[variant]))
+        options = dict(settings.lookup("uci_options").items()) if settings.lookup("uci_options") else {}
+        syzygy_path = options.get("SyzygyPath")
+        if not syzygy_path:
+            continue
+        if syzygy_path not in seen_paths:
+            suffixes = (".rtbw", ".rtbz", ".atbw", ".atbz")
+            count = len([name for name in os.listdir(syzygy_path) if name.endswith(suffixes)]) \
+                if os.path.isdir(syzygy_path) else 0
+            seen_paths[syzygy_path] = count
+            print(f"  таблицы {syzygy_path}: {count} файлов")
+            if count == 0:
+                problems.append(f"нет файлов таблиц в {syzygy_path} (python tools/get_endgames.py)")
+    return problems
+
+
 def main() -> int:
     config = load_config("config.yml")
     only = sys.argv[1].strip() if len(sys.argv) > 1 else ""
@@ -158,13 +194,17 @@ def main() -> int:
         problems.extend(check_variant(config, variant))
 
     print()
+    print("=== дебютные книги и таблицы эндшпилей ===")
+    problems.extend(check_books_and_tables(config))
+
+    print()
     if problems:
         print("ПРОБЛЕМЫ:")
         for problem in problems:
             print(f"  - {problem}")
         return 1
 
-    print("Все варианты готовы: движки, опции и нейросети на месте.")
+    print("Все варианты готовы: движки, опции, сети, книги и таблицы на месте.")
     return 0
 
 
