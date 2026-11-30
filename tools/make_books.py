@@ -57,12 +57,18 @@ class FakeGame:
         self.variant_name = variant_name
 
 
-def write_polyglot_entry(handle, board: chess.Board, move: chess.Move, weight: int, learn: int = 0) -> None:
-    """Записать одну запись в формате Polyglot (16 байт)."""
-    key = chess.polyglot.zobrist_hash(board)
-    raw_move = ((move.from_square & 0x3F) << 6) | (move.to_square & 0x3F)
-    raw_move |= ((move.promotion or 0) & 0x7) << 12
-    handle.write(struct.pack(">QHHI", key, raw_move, weight, learn))
+def raw_move_bits(move: chess.Move) -> int:
+    """Упаковать ход в 16 бит формата Polyglot."""
+    bits = ((move.from_square & 0x3F) << 6) | (move.to_square & 0x3F)
+    bits |= ((move.promotion or 0) & 0x7) << 12
+    return bits
+
+
+def write_polyglot_book(path: str, entries: dict[tuple[int, int], int]) -> None:
+    """Записать книгу. Polyglot требует, чтобы записи шли по возрастанию ключа."""
+    with open(path, "wb") as handle:
+        for (key, raw_move), weight in sorted(entries.items()):
+            handle.write(struct.pack(">QHHI", key, raw_move, max(1, min(65535, weight)), 0))
 
 
 def engine_for_variant(config, variant_key: str):
@@ -88,52 +94,49 @@ def build_book(config, variant_key: str, plies: int, breadth: int, depth: int) -
 
     board = variants.board_for(variant_key)
     engine = engine_for_variant(config, variant_key)
-    entries = 0
+    collected: dict[tuple[int, int], int] = {}
     try:
-        with open(path, "wb") as handle:
-            frontier = [board.copy()]
-            for ply in range(plies):
-                next_frontier = []
-                for position in frontier:
-                    if position.is_game_over():
+        frontier = [board.copy()]
+        for _ply in range(plies):
+            next_frontier = []
+            for position in frontier:
+                if position.is_game_over():
+                    continue
+                limit = chess.engine.Limit(depth=depth, time=2.0)
+                info_list = engine.analyse(position, limit, multipv=breadth)
+                key = chess.polyglot.zobrist_hash(position)
+                for info in info_list:
+                    pv = info.get("pv") or []
+                    if not pv:
                         continue
-                    limit = chess.engine.Limit(depth=depth, time=2.0)
-                    info_list = engine.analyse(position, limit, multipv=breadth)
-                    written = 0
-                    for info in info_list:
-                        moves = info.get("pv") or []
-                        if not moves:
-                            continue
-                        move = moves[0]
-                        if move not in position.legal_moves:
-                            continue
-                        score = info.get("score")
-                        # Вес: чем лучше оценка, тем больше вес (Polyglot: 0..65535).
-                        if score is not None:
-                            white_score = score.white().score(mate_score=10000) or 0
-                            weight = max(1, min(65535, 1000 + white_score // 10))
-                        else:
-                            weight = 1000
-                        write_polyglot_entry(handle, position, move, weight)
-                        entries += 1
-                        written += 1
-                        child = position.copy()
-                        child.push(move)
-                        if not child.is_game_over():
-                            next_frontier.append(child)
-                    if written == 0:
+                    move = pv[0]
+                    if move not in position.legal_moves:
                         continue
-                # Убираем дубли позиций, чтобы не раздувать книгу.
-                unique = {}
-                for position in next_frontier:
-                    unique[chess.polyglot.zobrist_hash(position)] = position
-                frontier = list(unique.values())
-                if not frontier:
-                    break
+                    score = info.get("score")
+                    # Вес: чем лучше оценка, тем больше вес (Polyglot: 1..65535).
+                    if score is not None:
+                        centipawns = score.white().score(mate_score=10000) or 0
+                        weight = max(1, min(65535, 1000 + centipawns // 10))
+                    else:
+                        weight = 1000
+                    entry_key = (key, raw_move_bits(move))
+                    collected[entry_key] = max(collected.get(entry_key, 0), weight)
+                    child = position.copy()
+                    child.push(move)
+                    if not child.is_game_over():
+                        next_frontier.append(child)
+            # Убираем дубли позиций, чтобы не раздувать книгу.
+            unique: dict[int, chess.Board] = {}
+            for position in next_frontier:
+                unique[chess.polyglot.zobrist_hash(position)] = position
+            frontier = list(unique.values())
+            if not frontier:
+                break
     finally:
         engine.quit()
 
-    return path, entries
+    write_polyglot_book(path, collected)
+    return path, len(collected)
 
 
 def main() -> int:

@@ -97,8 +97,8 @@ python tools/make_books.py --plies 8 --breadth 2 --depth 16
 
 | Набор | Файлы | Куда | Кто использует |
 | --- | --- | --- | --- |
-| standard 3-4-5 | `.rtbw` + `.rtbz` (~0.94 ГБ) | `engines/syzygy/standard/` | Stockfish 19 (`standard`, `chess960`, `fromPosition`) |
-| atomic 3-4-5 | `.atbw` + `.atbz` (~1.3 ГБ) | `engines/syzygy/atomic/` | Atomic-Stockfish (`atomic`) |
+| standard 3-4-5 | `.rtbw` + `.rtbz` (~0.9 ГБ) | `engines/syzygy/standard/` | Stockfish 19 (`standard`, `chess960`, `fromPosition`) |
+| atomic 3-4-5 | `.atbw` + `.atbz` (~1.2 ГБ) | `engines/syzygy/atomic/` | Atomic-Stockfish (`atomic`) |
 
 - Путь прописан каждому движку в `engine.per_variant.*.uci_options.SyzygyPath`,
   поэтому таблицы использует сам движок — без сетевых запросов.
