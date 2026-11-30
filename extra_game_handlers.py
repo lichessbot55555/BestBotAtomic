@@ -1,15 +1,77 @@
-"""Functions for the user to implement when the config file is not adequate to express bot requirements."""
+"""Хуки lichess-bot: настройка движка под конкретную партию.
+
+`game_specific_options` lichess-bot вызывает перед каждой партией и накладывает
+возвращённые UCI-опции поверх конфига. Это штатная точка расширения, поэтому
+сам lichess-bot патчить не нужно.
+
+Зачем разные настройки на разные контроли:
+  * пуля (и тем более 30 секунд) — решает каждая миллисекунда: много потоков
+    даёт заметную задержку на старте поиска и разброс времени хода, а большой
+    хеш ещё и перевыделяется; поэтому мало потоков, маленький хеш и маленький
+    запас на сеть;
+  * блиц — компромисс;
+  * рапид и классика — времени достаточно, поэтому больше потоков и больше хеш
+    дают реальную прибавку в глубине.
+
+Профили применяются к ЛЮБОМУ варианту (atomic, standard, crazyhouse, ...):
+вариант определяет движок и нейросеть (config.yml -> engine.per_variant),
+а контроль времени определяет Threads / Hash / Move Overhead (этот файл).
+"""
+from __future__ import annotations
+
+import logging
+
 from lib import model
 from lib.lichess_types import OPTIONS_TYPE
 
+logger = logging.getLogger(__name__)
 
-def game_specific_options(game: model.Game) -> OPTIONS_TYPE:  # noqa: ARG001
-    """
-    Return a dictionary of engine options based on game aspects.
+# Профили по контролю времени lichess (скорость -> UCI-опции).
+SPEED_PROFILES: dict[str, OPTIONS_TYPE] = {
+    "ultrabullet": {"Threads": 4, "Hash": 128, "Move Overhead": 15},
+    "bullet": {"Threads": 6, "Hash": 256, "Move Overhead": 25},
+    "blitz": {"Threads": 8, "Hash": 512, "Move Overhead": 60},
+    "rapid": {"Threads": 12, "Hash": 1024, "Move Overhead": 80},
+    "classical": {"Threads": 16, "Hash": 2048, "Move Overhead": 100},
+    "correspondence": {"Threads": 16, "Hash": 2048, "Move Overhead": 100},
+}
 
-    By default, an empty dict is returned so that the options in the configuration file are used.
+# Если скорость в данных партии не пришла, определяем профиль по базовому времени
+# (границы личless: пуля ~30-179 c, блиц 180-479 c, рапид 480-1499 c, классика >=1500 c).
+INITIAL_TIME_FALLBACK: list[tuple[int, str]] = [
+    (30, "ultrabullet"),
+    (180, "bullet"),
+    (480, "blitz"),
+    (1500, "rapid"),
+]
+
+
+def profile_for_game(game: model.Game) -> OPTIONS_TYPE:
+    """Выбрать профиль опций под контроль времени партии."""
+    speed = (getattr(game, "speed", "") or "").strip().lower()
+    if speed in SPEED_PROFILES:
+        return SPEED_PROFILES[speed]
+
+    initial = getattr(game, "clock_initial", None)
+    initial_seconds = initial.total_seconds() if initial is not None else 0.0
+    for limit, name in INITIAL_TIME_FALLBACK:
+        if 0 < initial_seconds < limit:
+            return SPEED_PROFILES[name]
+    return SPEED_PROFILES["classical"]
+
+
+def game_specific_options(game: model.Game) -> OPTIONS_TYPE:
     """
-    return {}
+    Вернуть UCI-опции под контроль времени партии.
+
+    :param game: партия, для которой создаётся движок.
+    :return: опции Threads / Hash / Move Overhead для этой партии.
+    """
+    options = dict(profile_for_game(game))
+    speed = (getattr(game, "speed", "") or "?").strip()
+    logger.info(f"Time-control profile for {speed}: Threads={options['Threads']}, "
+                f"Hash={options['Hash']} MB, Move Overhead={options['Move Overhead']} ms")
+    return options
 
 
 def is_supported_extra(challenge: model.Challenge) -> bool:  # noqa: ARG001

@@ -32,10 +32,14 @@ engine:
   # (Fairy-Stockfish, Stockfish, Atomic-Stockfish), иначе python-chess
   # откажется отправлять неизвестную опцию.
   # Вариант движку передаёт сам lichess-bot (UCI_Variant / UCI_Chess960).
+  # Базовые UCI-опции = профиль пули (самый частый случай). Перед каждой партией
+  # extra_game_handlers.py подменяет Threads/Hash/Move Overhead под контроль времени:
+  # пуля 6/256/25, блиц 8/512/60, рапид 12/1024/80, классика 16/2048/100.
+  # Здесь ТОЛЬКО опции, которые понимают все движки, иначе python-chess упадёт.
   uci_options:
-    Move Overhead: 100             # Мс запаса на сеть внутри движка.
-    Threads: 16                    # Потоки (у машины 20 логических ядер, 14 физ.).
-    Hash: 2048                     # Память движка, МБ (ОЗУ 16 ГБ).
+    Move Overhead: 25              # Мс запаса на сеть внутри движка (в пуле критично).
+    Threads: 6                     # База-пуля; дальше решает хук по контролю времени.
+    Hash: 256                      # База-пуля, МБ.
 
   # --- Какой движок играет какой вариант -----------------------------------
   per_variant:
@@ -57,7 +61,7 @@ engine:
     atomic:
       name: "atomic-stockfish-windows-x86-64-bmi2.exe"
       uci_options:
-        Move Overhead: 100         # У него нет UCI_ShowWDL — не добавлять!
+        Move Overhead: 25          # У него нет UCI_ShowWDL — не добавлять!
 
     # Остальные варианты: Fairy-Stockfish + нейросеть этого варианта.
     antichess:
@@ -133,7 +137,7 @@ engine:
       min_games: 10
     online_egtb:
       enabled: true                # Идеальные эндшпили (у lichess есть таблицы
-      min_time: 10                 # для standard, antichess и atomic).
+      min_time: 8                  # для standard, antichess и atomic).
       max_time: 10800
       max_pieces: 6
       source: "lichess"
@@ -158,7 +162,7 @@ engine:
 abort_time: 30                     # Отменять партию, если соперник молчит (первые 6 ходов).
 fake_think_time: false
 rate_limiting_delay: 0
-move_overhead: 500                 # Мс, вычитаемые из часов на каждый ход.
+move_overhead: 150                 # Мс, вычитаемые из часов на каждый ход (в пуле каждая мс на счету).
 max_takebacks_accepted: 0
 quit_after_all_games_finish: false
 
@@ -179,7 +183,7 @@ challenge:
   max_increment: 20
   min_increment: 0
   max_base: 1800
-  min_base: 15                     # Не играть совсем короткие 1+0.
+  min_base: 30                     # Принимаем даже 30+0 (это ещё bullet), но не ultraBullet.
   variants:                        # ВСЕ варианты lichess.
     - standard
     - fromPosition
@@ -201,7 +205,7 @@ challenge:
     - rated
   min_rating: 0
   max_rating: 4000
-  bullet_requires_increment: true
+  bullet_requires_increment: false  # В пуле доп. время часто 0 — 30+0 и 60+0 принимаем.
   max_simultaneous_games_per_user: 3
 
 # ------------------------------ ПРИВЕТСТВИЯ ---------------------------------
@@ -222,10 +226,10 @@ matchmaking:
   challenge_variant: "random"      # Вариант выбирается случайно из challenge.variants.
   challenge_timeout: 15            # Через 15 минут простоя — новый вызов.
   challenge_initial_time:
+    - 30
     - 60
     - 120
     - 180
-    - 300
   challenge_increment:
     - 0
     - 1
