@@ -34,7 +34,9 @@ AVAILABLE_CORES = os.cpu_count() or 1
 SPEED_PROFILES: dict[str, OPTIONS_TYPE] = {
     "ultrabullet": {"Threads": 4, "Hash": 128, "Move Overhead": 10},
     "bullet": {"Threads": 6, "Hash": 256, "Move Overhead": 20},
-    "blitz": {"Threads": 8, "Hash": 512, "Move Overhead": 40},
+    # Блиц (в т.ч. арены 3+0): ход длится 1-3 с, поэтому 8 потоков ещё успевают
+    # дать глубину, а хеш 512 помогает в тактических цепочках. Меняем ТОЛЬКО блиц.
+    "blitz": {"Threads": 8, "Hash": 512, "Move Overhead": 25},
     "rapid": {"Threads": 12, "Hash": 1024, "Move Overhead": 60},
     "classical": {"Threads": 16, "Hash": 2048, "Move Overhead": 80},
     "correspondence": {"Threads": 16, "Hash": 2048, "Move Overhead": 80},
