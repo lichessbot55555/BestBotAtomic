@@ -121,10 +121,14 @@ def fetch_from_tar(url: str, destination: str, prefer: str) -> int:
     archive = destination + suffix
     download(url, archive)
     with tarfile.open(archive, "r:*") as tar:
-        members = [m for m in tar.getmembers()
-                   if m.isfile() and prefer in m.name and not m.name.endswith((".md", ".txt", ".json"))]
-        if not members:
-            members = [m for m in tar.getmembers() if m.isfile() and "/bin/" in m.name]
+        candidates = [m for m in tar.getmembers()
+                      if m.isfile()
+                      and not m.name.endswith((".md", ".txt", ".json", ".nnue", ".cff", ".yml", ".sh"))
+                      and os.path.basename(m.name).startswith(prefer)]
+        # ???????????? ??????? ????????: universal/avx2/bmi2, ? ?? ?????????.
+        preferred = [m for m in candidates
+                     if any(tag in os.path.basename(m.name) for tag in ("universal", "bmi2", "avx2"))]
+        members = preferred or candidates
         if not members:
             raise RuntimeError(f"в архиве {archive} не найден бинарник {prefer}")
         source = tar.extractfile(members[0])
@@ -156,7 +160,7 @@ def build_plan() -> dict[str, tuple[str, callable]]:
                                     lambda dst: download(ASF_ROLLING_LINUX, dst))
         plan["stockfish"] = ("stockfish", lambda dst: fetch_from_tar(
             "https://github.com/official-stockfish/Stockfish/releases/download/sf_19/"
-            "stockfish-ubuntu-x86-64-avx2.tar", dst, "stockfish"))
+            "stockfish-linux-x86-64-universal.tar.gz", dst, "stockfish"))
         plan["horde-stockfish"] = ("horde-stockfish", lambda dst: fetch_from_tar(
             "https://github.com/Belzedar94/Horde-Stockfish/releases/download/v1.0.0/"
             "Horde-Stockfish-1.0.0-linux-x86-64-bmi2.tar.xz", dst, "horde-stockfish"))
