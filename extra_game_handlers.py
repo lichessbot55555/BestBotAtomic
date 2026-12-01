@@ -72,6 +72,19 @@ def game_specific_options(game: model.Game) -> OPTIONS_TYPE:
     :return: опции Threads / Hash / Move Overhead для этой партии.
     """
     options = dict(profile_for_game(game))
+
+    # BestBotAtomic: в atomic чёрными выгоднее глубина, а не скорость — позиция
+    # белых уже лучше, и без более глубокого поиска не отыграться. Белыми
+    # наоборот важна минимальная задержка (перевес и так есть).
+    variant = (getattr(game, "variant_name", "") or "").strip().lower()
+    is_white = getattr(game, "is_white", None)
+    if variant == "atomic" and is_white is False:
+        options["Threads"] = min(AVAILABLE_CORES, 10)
+        options["Hash"] = 1024
+        options["Move Overhead"] = 60
+        logger.info("Atomic as Black: deeper profile (Threads=%d, Hash=%d MB)",
+                    options["Threads"], options["Hash"])
+
     # Не просим больше потоков, чем есть ядер: дома 20, на раннере GitHub 4.
     options["Threads"] = max(1, min(int(options["Threads"]), AVAILABLE_CORES))
     if AVAILABLE_CORES <= 4:

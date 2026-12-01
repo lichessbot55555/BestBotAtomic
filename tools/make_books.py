@@ -35,6 +35,11 @@ from lib.engine_wrapper import engine_settings  # noqa: E402
 
 BOOKS_DIR = os.path.join(ROOT, "engines", "books")
 
+# ?????????? ?????? ???? ?????: ?? ??? ?????? ?????, ????? ??? ???????? ??
+# ????? ????? ?????????, ? ?? ?????? ?? ?? ?????, ??? ???????? ?????????.
+COMMON_ROOTS = ["e2e4", "d2d4", "g1f3", "b1c3", "c2c4", "e2e3", "g2g3", "b2b3",
+                "g1h3", "b1a3", "f2f4", "h2h3"]
+
 # Ключ варианта (engine.per_variant) -> ключ книги в polyglot (как в lichess-bot).
 BOOK_KEYS = {
     "standard": "standard",
@@ -86,17 +91,41 @@ def engine_for_variant(config, variant_key: str):
     return engine
 
 
-def build_book(config, variant_key: str, plies: int, breadth: int, depth: int) -> tuple[str, int]:
-    """Сгенерировать книгу для варианта. Возвращает (путь, число записей)."""
+def build_book(config, variant_key: str, plies: int, breadth: int, depth: int,
+               roots: list[str] | None = None) -> tuple[str, int]:
+    """Сгенерировать книгу для варианта. Возвращает (путь, число записей).
+
+    :param roots: если задано, книга строится не по одной линии, а по нескольким
+        стартовым ходам белых (например e2e4, d2d4, g1f3) — иначе книга покрывает
+        только ту линию, которую разыграл генератор, и в реальных партиях почти
+        не используется.
+    """
     book_key = BOOK_KEYS[variant_key]
     os.makedirs(BOOKS_DIR, exist_ok=True)
     path = os.path.join(BOOKS_DIR, f"{book_key}.bin")
 
-    board = variants.board_for(variant_key)
+    base = variants.board_for(variant_key)
     engine = engine_for_variant(config, variant_key)
     collected: dict[tuple[int, int], int] = {}
+
+    starts: list[chess.Board] = [base.copy()]
+    if roots:
+        starts = []
+        for uci in roots:
+            try:
+                move = chess.Move.from_uci(uci)
+            except ValueError:
+                continue
+            if move not in base.legal_moves:
+                continue
+            child = base.copy()
+            child.push(move)
+            starts.append(child)
+        if not starts:
+            starts = [base.copy()]
+
     try:
-        frontier = [board.copy()]
+        frontier = [position.copy() for position in starts]
         for _ply in range(plies):
             next_frontier = []
             for position in frontier:
@@ -237,7 +266,8 @@ def main() -> int:
             # 960 требует обхода всех расстановок: 2 полухода на каждую.
             path, entries = build_chess960_book(config, args.depth, args.breadth, 2)
         else:
-            path, entries = build_book(config, variant_key, args.plies, args.breadth, args.depth)
+            path, entries = build_book(config, variant_key, args.plies, args.breadth, args.depth,
+                                       roots=COMMON_ROOTS)
         size = os.path.getsize(path)
         print(f"  {variant_key}: {os.path.relpath(path, ROOT)} — {entries} записей, {size / 1024:.1f} КБ")
 
