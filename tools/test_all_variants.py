@@ -112,7 +112,10 @@ def check_variant(config, variant_key: str) -> list[str]:
 
         eval_file = sending.get("EvalFile")
         if eval_file:
-            loaded = any("NNUE evaluation using" in line and "enabled" in line for line in transcript)
+            # Fairy-Stockfish ????? "... enabled", Atomic-Stockfish ??????
+            # "... (45MiB, (45056, ...))" ? ????????? ?? ????? ?????.
+            net_name = os.path.basename(str(eval_file))
+            loaded = any("NNUE evaluation using" in line and net_name in line for line in transcript)
             print(f"  нейросеть {os.path.basename(str(eval_file))}: {'загружена' if loaded else 'НЕ загружена'}")
             if not loaded:
                 problems.append(f"{variant_key}: нейросеть {eval_file} не загрузилась")

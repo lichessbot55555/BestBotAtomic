@@ -141,6 +141,10 @@ def fetch_from_tar(url: str, destination: str, prefer: str) -> int:
     return os.path.getsize(destination)
 
 
+ATOMIC_NET_URL = ("https://github.com/Belzedar94/Atomic-Stockfish/releases/download/"
+                  "net-ft3b-1p2B/atomic-ft3b-1p2B.nnue")
+
+
 def build_plan() -> dict[str, tuple[str, callable]]:
     """Ключ -> (имя файла, функция загрузки)."""
     plan: dict[str, tuple[str, callable]] = {}
@@ -164,6 +168,10 @@ def build_plan() -> dict[str, tuple[str, callable]]:
         plan["horde-stockfish"] = ("horde-stockfish", lambda dst: fetch_from_tar(
             "https://github.com/Belzedar94/Horde-Stockfish/releases/download/v1.0.0/"
             "Horde-Stockfish-1.0.0-linux-x86-64-bmi2.tar.xz", dst, "horde-stockfish"))
+    # ???? ??? Atomic-Stockfish: ??????? ?? 1.2 ???? ???????, ???? ??? +70 ???
+    # ?????? ?????????? ft5-0p8B (40 ??????, 0.60 ?????? 0.40).
+    plan["atomic-net-asf"] = ("atomic-ft3b-1p2B.nnue",
+                              lambda dst: download(ATOMIC_NET_URL, dst))
     for key, (name, net_id) in NETS.items():
         plan[key] = (name, lambda dst, net_id=net_id: download(
             f"https://drive.google.com/u/0/uc?id={net_id}&export=download", dst))

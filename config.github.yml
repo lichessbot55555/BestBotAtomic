@@ -48,6 +48,7 @@ engine:
       name: "atomic-stockfish-linux-x86-64-bmi2"
       uci_options:
         Move Overhead: 20
+        EvalFile: "engines/atomic-ft3b-1p2B.nnue"   # +70 ??? ?????? ?????????? ft5-0p8B
         SyzygyPath: "engines/syzygy/atomic"
         SyzygyProbeLimit: 5
 
