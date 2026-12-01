@@ -146,6 +146,8 @@ class EngineWrapper:
         self.engine: chess.engine.SimpleEngine | FillerEngine
         self.scores: list[chess.engine.PovScore] = []
         self.draw_or_resign = draw_or_resign
+        # BestBotAtomic: разрешать ничьи только чёрными (флаг из секции engine).
+        self.draw_only_as_black = bool(getattr(draw_or_resign, "draw_only_as_black", False))
         self.go_commands = Configuration(cast(GO_COMMANDS_TYPE, options.pop("go_commands", {})) or {})
         self.move_commentary: list[InfoStrDict] = []
         self.comment_start_index = -1
@@ -230,10 +232,16 @@ class EngineWrapper:
             draw_offered = check_for_draw_offer(game)
 
             # BestBotAtomic: белыми играем только на победу. В atomic у белых
-            # перевес, поэтому ничья = потеря очков: запрещаем движку ходы,
-            # которые ведут к третьему повторению позиции. Чёрными фильтр выключен.
+            # перевес, поэтому ничья = потеря очков: не соглашаемся на ничью и
+            # запрещаем движку ходы, ведущие к третьему повторению позиции.
+            # Чёрными всё наоборот: ничья — хороший результат, поэтому и
+            # предложение соперника принимаем, и повторения разрешены.
+            white_never_draws = bool(engine_cfg.lookup("never_draw_as_white")) and getattr(game, "is_white", False)
+            if white_never_draws:
+                draw_offered = False
+
             root_moves: MOVE = best_move
-            if bool(engine_cfg.lookup("never_draw_as_white")) and getattr(game, "is_white", False):
+            if white_never_draws:
                 safe_moves = repetition_safe_moves(board)
                 if len(safe_moves) < len(list(board.legal_moves)):
                     logger.info(f"Playing for a win as White: {len(safe_moves)} moves without repetition")
@@ -287,6 +295,14 @@ class EngineWrapper:
             return score.relative.score(mate_score=40000)
 
         can_offer_draw = self.draw_or_resign.offer_draw_enabled
+        # BestBotAtomic: ничья по-разному ценна для разных цветов. В atomic белые
+        # начинают с перевесом, поэтому ничья для них — потеря очков: белыми
+        # ничьи не предлагаем. Чёрными ничья наоборот хороший результат.
+        # Мы ходим сейчас, значит наш цвет — board.turn.
+        # Флаг draw_only_as_black лежит в секции engine (см. конфиг).
+        draw_only_as_black = bool(getattr(self, "draw_only_as_black", False))
+        if draw_only_as_black and board.turn == chess.WHITE:
+            can_offer_draw = False
         draw_offer_moves = self.draw_or_resign.offer_draw_moves
         draw_score_range: int = self.draw_or_resign.offer_draw_score
         draw_max_piece_count = self.draw_or_resign.offer_draw_pieces
