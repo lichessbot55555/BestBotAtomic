@@ -27,6 +27,7 @@ engine:
   working_dir: ""                  # Пусто = папка бота (относительные пути к .nnue работают).
   protocol: "uci"                  # "uci", "xboard" или "homemade".
   ponder: true                     # Думать на времени соперника.
+  never_draw_as_white: true        # ?????? ? ?????? ??????: ????? ?? ?????, ?????????? ?????????.
 
   # Базовые UCI-опции. Здесь ТОЛЬКО то, что поддерживают все три движка
   # (Fairy-Stockfish, Stockfish, Atomic-Stockfish), иначе python-chess

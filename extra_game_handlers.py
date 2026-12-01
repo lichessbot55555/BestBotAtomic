@@ -82,6 +82,24 @@ def game_specific_options(game: model.Game) -> OPTIONS_TYPE:
     return options
 
 
+def repetition_safe_moves(board) -> list:
+    """
+    Ходы, после которых позиция не повторяется в третий раз.
+
+    Нужно для правила «белыми — только победа»: в atomic у белых перевес,
+    поэтому ничья равносильна поражению, и движку нельзя давать «соглашаться»
+    на повторение позиции.
+    """
+    safe = []
+    for move in board.legal_moves:
+        child = board.copy()
+        child.push(move)
+        if child.is_repetition(3) or child.is_fivefold_repetition():
+            continue
+        safe.append(move)
+    return safe or list(board.legal_moves)
+
+
 def is_supported_extra(challenge: model.Challenge) -> bool:  # noqa: ARG001
     """
     Determine whether to accept a challenge.

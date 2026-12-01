@@ -21,7 +21,7 @@ from lib.timer import Timer, msec, seconds, msec_str, sec_str, to_seconds
 from lib.lichess_types import (ReadableType, ChessDBMoveType, LichessEGTBMoveType, OPTIONS_GO_EGTB_TYPE, OPTIONS_TYPE,
                        COMMANDS_TYPE, MOVE, InfoStrDict, InfoDictKeys, InfoDictValue, GO_COMMANDS_TYPE, EGTPATH_TYPE,
                        ENGINE_INPUT_ARGS_TYPE, ENGINE_INPUT_KWARGS_TYPE)
-from extra_game_handlers import game_specific_options
+from extra_game_handlers import game_specific_options, repetition_safe_moves
 from operator import itemgetter
 from typing import Any, Literal, Self, cast
 from types import TracebackType
@@ -229,12 +229,25 @@ class EngineWrapper:
         if isinstance(best_move, list) or best_move.move is None:
             draw_offered = check_for_draw_offer(game)
 
+            # BestBotAtomic: белыми играем только на победу. В atomic у белых
+            # перевес, поэтому ничья = потеря очков: запрещаем движку ходы,
+            # которые ведут к третьему повторению позиции. Чёрными фильтр выключен.
+            root_moves: MOVE = best_move
+            if bool(engine_cfg.lookup("never_draw_as_white")) and getattr(game, "is_white", False):
+                safe_moves = repetition_safe_moves(board)
+                if len(safe_moves) < len(list(board.legal_moves)):
+                    logger.info(f"Playing for a win as White: {len(safe_moves)} moves without repetition")
+                    if isinstance(best_move, list):
+                        root_moves = [move for move in best_move if move in safe_moves] or safe_moves
+                    else:
+                        root_moves = safe_moves
+
             time_limit, can_ponder = move_time(board, game, can_ponder,
                                                setup_timer, move_overhead,
                                                is_correspondence, correspondence_move_time)
 
             try:
-                best_move = self.search(board, time_limit, can_ponder, draw_offered, best_move)
+                best_move = self.search(board, time_limit, can_ponder, draw_offered, root_moves)
             except chess.engine.EngineError as error:
                 BadMove = (chess.IllegalMoveError, chess.InvalidMoveError)
                 if not any(isinstance(e, BadMove) for e in error.args):
