@@ -111,6 +111,8 @@ engine:
       standard:
         - engines/books/gm2001.bin
         - engines/books/standard.bin
+      chess960:
+        - engines/books/chess960.bin
       atomic:
         - engines/books/atomic.bin
       antichess:
