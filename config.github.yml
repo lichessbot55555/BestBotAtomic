@@ -32,19 +32,24 @@ engine:
       name: "stockfish"
       uci_options:
         UCI_ShowWDL: true
+        SyzygyPath: "engines/syzygy/standard"
     chess960:
       name: "stockfish"
       uci_options:
         UCI_ShowWDL: true
+        SyzygyPath: "engines/syzygy/standard"
     fromPosition:
       name: "stockfish"
       uci_options:
         UCI_ShowWDL: true
+        SyzygyPath: "engines/syzygy/standard"
 
     atomic:
       name: "atomic-stockfish-linux-x86-64-bmi2"
       uci_options:
         Move Overhead: 20
+        SyzygyPath: "engines/syzygy/atomic"
+        SyzygyProbeLimit: 5
 
     horde:
       name: "horde-stockfish"
@@ -97,10 +102,10 @@ engine:
         - engines/books/racingkings.bin
       3check:
         - engines/books/3check.bin
-    min_weight: 1
-    selection: "weighted_random"
+    min_weight: 70                # ??????????? ???? ?????, ??? ???? ??????? ????? ??? ?? ~100 ??????.
+    selection: "best_move"        # ?????? ?????????? ??? ?????: ?????? ????? ?? ????? ?? ?????.
     max_depth: 8
-    normalization: "none"
+    normalization: "max"
 
   draw_or_resign:
     resign_enabled: false
@@ -164,7 +169,7 @@ engine:
 abort_time: 30
 fake_think_time: false
 rate_limiting_delay: 0
-move_overhead: 150
+move_overhead: 300                # ????? ?? ????: ???? ????????? ???? ?? ???????.
 max_takebacks_accepted: 0
 quit_after_all_games_finish: false
 

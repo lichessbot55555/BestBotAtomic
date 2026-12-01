@@ -105,6 +105,11 @@ def build_book(config, variant_key: str, plies: int, breadth: int, depth: int) -
                 limit = chess.engine.Limit(depth=depth, time=2.0)
                 info_list = engine.analyse(position, limit, multipv=breadth)
                 key = chess.polyglot.zobrist_hash(position)
+
+                # Оценки берём ОТ ЛИЦА ТОГО, КТО ХОДИТ. Раньше считалось от белых,
+                # из-за чего у чёрных сильные ходы получали меньший вес, и книга
+                # подсовывала чёрными плохие ответы.
+                scored: list[tuple[chess.Move, int]] = []
                 for info in info_list:
                     pv = info.get("pv") or []
                     if not pv:
@@ -113,12 +118,15 @@ def build_book(config, variant_key: str, plies: int, breadth: int, depth: int) -
                     if move not in position.legal_moves:
                         continue
                     score = info.get("score")
-                    # Вес: чем лучше оценка, тем больше вес (Polyglot: 1..65535).
-                    if score is not None:
-                        centipawns = score.white().score(mate_score=10000) or 0
-                        weight = max(1, min(65535, 1000 + centipawns // 10))
-                    else:
-                        weight = 1000
+                    mover_cp = score.pov(position.turn).score(mate_score=10000) if score is not None else 0
+                    scored.append((move, mover_cp or 0))
+                if not scored:
+                    continue
+                best_cp = max(cp for _move, cp in scored)
+                for move, cp in scored:
+                    # Вес относительно лучшего хода: отставание на 200 сантов
+                    # уменьшает вес вдвое, на 400 — вчетверо и так далее.
+                    weight = max(1, min(65535, int(round(1000 * 2 ** ((cp - best_cp) / 200)))))
                     entry_key = (key, raw_move_bits(move))
                     collected[entry_key] = max(collected.get(entry_key, 0), weight)
                     child = position.copy()
@@ -132,6 +140,74 @@ def build_book(config, variant_key: str, plies: int, breadth: int, depth: int) -
             frontier = list(unique.values())
             if not frontier:
                 break
+    finally:
+        engine.quit()
+
+    write_polyglot_book(path, collected)
+    return path, len(collected)
+
+
+def build_chess960_book(config, depth: int, breadth: int, per_position_plies: int) -> tuple[str, int]:
+    """
+    Книга для Chess960.
+
+    Готовых публичных 960-книг нет (расстановок 960, и позиции между ними не
+    пересекаются), поэтому собираем сами: берём все 960 стартовых расстановок,
+    для каждой просим движок лучший ход и разыгрываем первые ходы. Для 960 этого
+    достаточно: дальше движок всё равно сильнее любой книги.
+    """
+    os.makedirs(BOOKS_DIR, exist_ok=True)
+    path = os.path.join(BOOKS_DIR, "chess960.bin")
+
+    settings = engine_settings(config, FakeGame("Chess960"))
+    engine_path = os.path.join(settings.lookup("dir"), settings.lookup("name"))
+    options = dict(settings.lookup("uci_options").items()) if settings.lookup("uci_options") else {}
+    options.pop("UCI_Variant", None)
+    options["Threads"] = 4
+    options["Hash"] = 512
+
+    engine = chess.engine.SimpleEngine.popen_uci(os.path.abspath(engine_path))
+    engine.configure({name: value for name, value in options.items()
+                      if name.lower() in {key.lower() for key in engine.options}})
+    collected: dict[tuple[int, int], int] = {}
+    try:
+        for index in range(960):
+            root = chess.Board.from_chess960_pos(index)
+            frontier = [root]
+            for _ply in range(per_position_plies):
+                next_frontier = []
+                for position in frontier:
+                    if position.is_game_over():
+                        continue
+                    infos = engine.analyse(position, chess.engine.Limit(depth=depth), multipv=breadth)
+                    key = chess.polyglot.zobrist_hash(position)
+                    scored = []
+                    for info in infos:
+                        pv = info.get("pv") or []
+                        if not pv or pv[0] not in position.legal_moves:
+                            continue
+                        score = info.get("score")
+                        cp = score.pov(position.turn).score(mate_score=10000) if score is not None else 0
+                        scored.append((pv[0], cp or 0))
+                    if not scored:
+                        continue
+                    best_cp = max(cp for _m, cp in scored)
+                    for move, cp in scored:
+                        weight = max(1, min(65535, int(round(1000 * 2 ** ((cp - best_cp) / 200)))))
+                        entry_key = (key, raw_move_bits(move))
+                        collected[entry_key] = max(collected.get(entry_key, 0), weight)
+                        child = position.copy()
+                        child.push(move)
+                        if not child.is_game_over():
+                            next_frontier.append(child)
+                unique: dict[int, chess.Board] = {}
+                for position in next_frontier:
+                    unique[chess.polyglot.zobrist_hash(position)] = position
+                frontier = list(unique.values())
+                if not frontier:
+                    break
+            if index % 100 == 0:
+                print(f"    расстановка {index}/960, записей {len(collected)}", flush=True)
     finally:
         engine.quit()
 
@@ -157,7 +233,11 @@ def main() -> int:
             print(f"  {variant_key}: неизвестный вариант, пропускаю")
             continue
         print(f"  {variant_key}: считаю ...", flush=True)
-        path, entries = build_book(config, variant_key, args.plies, args.breadth, args.depth)
+        if variant_key == "chess960":
+            # 960 требует обхода всех расстановок: 2 полухода на каждую.
+            path, entries = build_chess960_book(config, args.depth, args.breadth, 2)
+        else:
+            path, entries = build_book(config, variant_key, args.plies, args.breadth, args.depth)
         size = os.path.getsize(path)
         print(f"  {variant_key}: {os.path.relpath(path, ROOT)} — {entries} записей, {size / 1024:.1f} КБ")
 
