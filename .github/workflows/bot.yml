@@ -45,13 +45,16 @@ jobs:
       - name: Скачать движки и нейросети
         run: python tools/get_engines.py
 
-      - name: Таблицы эндшпилей (только если их нет в кэше)
+      - name: Таблицы эндшпилей (не блокируют запуск)
+        continue-on-error: true
+        timeout-minutes: 12
         run: |
           count=$(ls engines/syzygy/standard 2>/dev/null | wc -l)
           if [ "$count" -ge 200 ]; then
             echo "Таблицы уже в кэше ($count файлов) — качать не нужно"
           else
-            python tools/get_endgames.py --sets standard,atomic
+            # Если не успели скачать за отведённое время — играем на онлайн-таблицах.
+            python tools/get_endgames.py --sets standard,atomic || echo "Таблицы не скачаны, играем с онлайн-эндшпилем"
           fi
 
       - name: Проверка (движки, книги, варианты)
