@@ -33,7 +33,10 @@ AVAILABLE_CORES = os.cpu_count() or 1
 # Профили по контролю времени lichess (скорость -> UCI-опции).
 SPEED_PROFILES: dict[str, OPTIONS_TYPE] = {
     "ultrabullet": {"Threads": 4, "Hash": 128, "Move Overhead": 10},
-    "bullet": {"Threads": 6, "Hash": 256, "Move Overhead": 20},
+    # Пуля (30+0): замер на atomic показал, что 4 потока дают depth 19 за 1.2 с,
+    # а 6 потоков — только 17.3, 8 потоков — 15.3. На коротком времени лишние
+    # потоки уходят на синхронизацию, поэтому в пуле их меньше.
+    "bullet": {"Threads": 4, "Hash": 256, "Move Overhead": 20},
     # Блиц (в т.ч. арены 3+0): ход длится 1-3 с, поэтому 8 потоков ещё успевают
     # дать глубину, а хеш 512 помогает в тактических цепочках. Меняем ТОЛЬКО блиц.
     "blitz": {"Threads": 8, "Hash": 512, "Move Overhead": 25},
