@@ -254,6 +254,15 @@ class EngineWrapper:
                                                setup_timer, move_overhead,
                                                is_correspondence, correspondence_move_time)
 
+            # BestBotAtomic: в коротких партиях (horde 30+0 и подобных) движок
+            # иногда тратит 3-4 секунды на один ход — это треть часов. Ограничиваем
+            # время хода долей остатка, чтобы он «начинал быстро ходить пораньше».
+            fast_cap = fast_game_move_cap(game, engine_cfg, board)
+            if fast_cap is not None and time_limit.time is not None and time_limit.time > fast_cap:
+                logger.info(f"Capping move time for {game.speed} {game.variant_name}: "
+                            f"{time_limit.time:.2f}s -> {fast_cap:.2f}s")
+                time_limit = chess.engine.Limit(time=fast_cap, clock_id="capped")
+
             try:
                 best_move = self.search(board, time_limit, can_ponder, draw_offered, root_moves)
             except chess.engine.EngineError as error:
@@ -818,6 +827,40 @@ def game_clock_time(board: chess.Board,
                               white_inc=to_seconds(msec(game.state["winc"])),
                               black_inc=to_seconds(msec(game.state["binc"])),
                               clock_id="real time")
+
+
+def fast_game_move_cap(game: model.Game, engine_cfg: Configuration,
+                       board: chess.Board) -> float | None:
+    """
+    Максимальное время на ход в коротких партиях (секунды) или None.
+
+    Зачем: в horde 30+0 движок иногда тратит 3-4 секунды на ход — это десятая
+    часть всех часов, и к середине партии он в цейтноте. Ограничиваем ход долей
+    остатка времени, чтобы темп был ровным с самого начала.
+
+    Настройка в config.yml:
+        engine:
+          short_game_max_time: 60      # какие партии считать короткими (сек на партию)
+          short_game_move_fraction: 0.1  # не более 10% остатка на один ход
+    """
+    max_initial = engine_cfg.lookup("short_game_max_time")
+    fraction = engine_cfg.lookup("short_game_move_fraction")
+    if max_initial is None or fraction is None:
+        return None
+    initial = getattr(game, "clock_initial", None)
+    initial_seconds = initial.total_seconds() if initial is not None else 0.0
+    if not (0 < initial_seconds <= float(max_initial)):
+        return None
+    # Остаток нашего времени по данным партии.
+    try:
+        side = wbtime(board)
+        remaining_ms = game.state[side]
+    except Exception:
+        return None
+    remaining = remaining_ms / 1000.0
+    if remaining <= 0:
+        return None
+    return max(0.05, remaining * float(fraction))
 
 
 def check_for_draw_offer(game: model.Game) -> bool:
