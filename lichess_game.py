@@ -1165,7 +1165,11 @@ class LichessGame:
             return True
 
         if not self.increment:
-            min_time += 10.0
+            # BestBotAtomic: было +10 с, из-за чего в 60+0 таблицы включались
+            # только при 18 с на часах и в эндшпиле не работали вообще — там мы
+            # и проигрывали. Сетевой запрос занимает доли секунды, поэтому
+            # запаса в 3 с достаточно.
+            min_time += 3.0
 
         return self.own_time >= min_time
 
