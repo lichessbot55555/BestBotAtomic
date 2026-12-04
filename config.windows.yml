@@ -267,8 +267,8 @@ engines:
     move_overhead_multiplier: 1.0
     uci_options:
       Threads: 6
-      Hash: 512
-      Move Overhead: 150
+      Hash: 1024
+      Move Overhead: 100
       EvalFile: "3check-cb5f517c228b.nnue"
     limits: {}
 
