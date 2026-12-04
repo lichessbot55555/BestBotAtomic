@@ -34,7 +34,7 @@ jobs:
       - name: Зависимости
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt
+          python -m pip install aiohttp chess pyyaml prompt-toolkit psutil rich tenacity
 
       - name: Кэш движков и книг
         uses: actions/cache@v4
@@ -57,17 +57,20 @@ jobs:
             python tools/get_endgames.py --sets standard,atomic || echo "Таблицы не скачаны, играем с онлайн-эндшпилем"
           fi
 
-      - name: Проверка (движки, книги, варианты)
+      - name: Проверка конфига и движков
         continue-on-error: true
-        run: python tools/test_all_variants.py config.github.yml
+        run: |
+          python -c "from config import Config; c = Config.from_yaml('config.yml'); print('движков:', len(c.engines)); print('книг:', len(c.opening_books.books)); print('ограничение времени хода:', c.move_time_cap)"
 
       - name: Играть
         env:
           LICHESS_BOT_TOKEN: ${{ secrets.LICHESS_BOT_TOKEN }}
           PYTHONUTF8: "1"
         run: |
-          # SIGINT — чтобы lichess-bot завершился аккуратно до лимита GitHub.
-          timeout --signal=INT 20500 python lichess-bot.py --config config.github.yml -l bot.log || true
+          # SIGINT — чтобы BotLi завершился аккуратно до лимита GitHub.
+          # stdin не терминал, поэтому BotLi работает без интерактивного меню.
+          timeout --signal=INT 20500 python user_interface.py --config config.yml matchmaking \
+            < /dev/null 2>&1 | tee bot.log || true
           echo "---- последние строки лога ----"
           tail -n 40 bot.log || true
 

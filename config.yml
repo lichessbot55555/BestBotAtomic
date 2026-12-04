@@ -1,232 +1,480 @@
-# ============================================================================
-#  BestBotAtomic — конфигурация lichess-bot
-#  Аккаунт: https://lichess.org/@/BestBotAtomic
-#
-#  Бот играет ВСЕ варианты lichess + классические шахматы, и для каждого
-#  варианта берётся самый сильный движок:
-#    * atomic        -> Atomic-Stockfish (встроенная atomic-нейросеть);
-#                       матч в этом проекте: 40:0 против Fairy-Stockfish+NNUE;
-#    * standard /
-#      chess960 /
-#      fromPosition  -> официальный Stockfish 19;
-#    * antichess, crazyhouse, horde, kingOfTheHill, racingKings, threeCheck
-#                    -> Fairy-Stockfish + нейросеть конкретного варианта.
-#
-#  Токен здесь НЕ хранится: start.ps1 читает его из token.txt и передаёт через
-#  переменную окружения LICHESS_BOT_TOKEN (штатный способ lichess-bot).
-# ============================================================================
+# BestBotAtomic — конфиг BotLi (Linux, для GitHub Actions).
+# Токен берётся из переменной окружения LICHESS_BOT_TOKEN, если поле пустое.
 
-token: "PASTE_YOUR_TOKEN_HERE"     # Lichess OAuth2 Token (scope: bot:play).
-url: "https://lichess.org/"        # Lichess base URL.
+token: ""
 
-# ------------------------------- ДВИЖОК -------------------------------------
-engine:
-  dir: "./engines/"                # Папка с движками.
-  name: "fairy-stockfish-largeboard-dev-bmi2.exe"  # Запасной движок (понимает все варианты).
-  debug: false                     # true — логировать всё общение с движком.
-  working_dir: ""                  # Пусто = папка бота (относительные пути к .nnue работают).
-  protocol: "uci"                  # "uci", "xboard" или "homemade".
-  ponder: true
-  # ???????? ?????? (horde 30+0 ? ?.?.): ?? ????? 10% ??????? ??????? ?? ???,
-  # ????? ?????? ?????? 3-4 ??????? ? ?????? ? ??????? ? ???????? ??????.
-  short_game_max_time: 60
-  short_game_move_fraction: 0.04                     # Думать на времени соперника.
-  never_draw_as_white: true        # ?????? ? ?????? ??????: ????? ?? ?????, ?????????? ?????????.
+engines:
+  # --- Классические шахматы: Stockfish 19, ключи по контролю времени ---
+  standard:
+    dir: "./engines"
+    name: "stockfish"
+    ponder: true
+    silence_stderr: true
+    move_overhead_multiplier: 1.0
+    uci_options:
+      Threads: 6
+      Hash: 512
+      Move Overhead: 150
+      UCI_ShowWDL: true
+    limits: {}
 
-  # Базовые UCI-опции. Здесь ТОЛЬКО то, что поддерживают все три движка
-  # (Fairy-Stockfish, Stockfish, Atomic-Stockfish), иначе python-chess
-  # откажется отправлять неизвестную опцию.
-  # Вариант движку передаёт сам lichess-bot (UCI_Variant / UCI_Chess960).
-  # Базовые UCI-опции = профиль пули (самый частый случай). Перед каждой партией
-  # extra_game_handlers.py подменяет Threads/Hash/Move Overhead под контроль времени:
-  # пуля 6/256/25, блиц 8/512/60, рапид 12/1024/80, классика 16/2048/100.
-  # Здесь ТОЛЬКО опции, которые понимают все движки, иначе python-chess упадёт.
-  uci_options:
-    Move Overhead: 25              # Мс запаса на сеть внутри движка (в пуле критично).
-    Threads: 6                     # База-пуля; дальше решает хук по контролю времени.
-    Hash: 256                      # База-пуля, МБ.
+  bullet:
+    dir: "./engines"
+    name: "stockfish"
+    ponder: true
+    silence_stderr: true
+    move_overhead_multiplier: 1.0
+    uci_options:
+      Threads: 4
+      Hash: 256
+      Move Overhead: 80
+      UCI_ShowWDL: true
+    limits: {}
 
-  # --- Какой движок играет какой вариант -----------------------------------
-  per_variant:
-    # Классика и её родственники: официальный Stockfish 19 (сильнейший в стандарте).
-    standard:
-      name: "stockfish-windows-x86-64-universal.exe"
-      uci_options:
-        UCI_ShowWDL: true
-        SyzygyPath: "engines/syzygy/standard"
-        SyzygyProbeDepth: 1
-    chess960:
-      name: "stockfish-windows-x86-64-universal.exe"
-      uci_options:
-        UCI_ShowWDL: true
-        SyzygyPath: "engines/syzygy/standard"
-    fromPosition:
-      name: "stockfish-windows-x86-64-universal.exe"
-      uci_options:
-        UCI_ShowWDL: true
-        SyzygyPath: "engines/syzygy/standard"
+  blitz:
+    dir: "./engines"
+    name: "stockfish"
+    ponder: true
+    silence_stderr: true
+    move_overhead_multiplier: 1.0
+    uci_options:
+      Threads: 8
+      Hash: 512
+      Move Overhead: 150
+      UCI_ShowWDL: true
+    limits: {}
 
-    # Атомные шахматы: специализированный движок со встроенной нейросетью.
-    atomic:
-      name: "atomic-stockfish-windows-x86-64-bmi2.exe"
-      uci_options:
-        Move Overhead: 20
-        EvalFile: "engines/atomic-ft3b-1p2B.nnue"   # +70 ??? ?????? ?????????? ft5-0p8B          # У него нет UCI_ShowWDL — не добавлять!
-        SyzygyPath: "engines/syzygy/atomic"   # атомные таблицы .atbw/.atbz
-        SyzygyProbeLimit: 5
+  rapid:
+    dir: "./engines"
+    name: "stockfish"
+    ponder: true
+    silence_stderr: true
+    move_overhead_multiplier: 1.0
+    uci_options:
+      Threads: 12
+      Hash: 1024
+      Move Overhead: 300
+      UCI_ShowWDL: true
+    limits: {}
 
-    # Остальные варианты: Fairy-Stockfish + нейросеть этого варианта.
-    antichess:
-      name: "fairy-stockfish-largeboard-dev-bmi2.exe"
-      uci_options:
-        EvalFile: "engines/antichess-dd3cbe53cd4e.nnue"
-        UCI_ShowWDL: true
-    crazyhouse:
-      name: "fairy-stockfish-largeboard-dev-bmi2.exe"
-      uci_options:
-        EvalFile: "engines/crazyhouse-8ebf84784ad2.nnue"
-        UCI_ShowWDL: true
-    horde:
-      name: "horde-stockfish.exe"
-      uci_options:
-        UCI_ShowWDL: true          # Нейросеть встроена в движок (Horde Run 6B).
-    kingOfTheHill:
-      name: "fairy-stockfish-largeboard-dev-bmi2.exe"
-      uci_options:
-        EvalFile: "engines/kingofthehill-978b86d0e6a4.nnue"
-        UCI_ShowWDL: true
-    racingKings:
-      name: "fairy-stockfish-largeboard-dev-bmi2.exe"
-      uci_options:
-        EvalFile: "engines/racingkings-636b95f085e3.nnue"
-        UCI_ShowWDL: true
-    threeCheck:
-      name: "fairy-stockfish-largeboard-dev-bmi2.exe"
-      uci_options:
-        EvalFile: "engines/3check-cb5f517c228b.nnue"
-        UCI_ShowWDL: true
+  classical:
+    dir: "./engines"
+    name: "stockfish"
+    ponder: true
+    silence_stderr: true
+    move_overhead_multiplier: 1.0
+    uci_options:
+      Threads: 16
+      Hash: 2048
+      Move Overhead: 500
+      UCI_ShowWDL: true
+    limits: {}
 
-  # Дебютные книги Polyglot (.bin). Файлы генерируются нашими же движками:
-  #   python tools/make_books.py
-  # Книга экономит время в пуле (ход из книги — мгновенный) и даёт разнообразие
-  # дебютов. Если файла нет, lichess-bot просто играет движком.
-  polyglot:
+  chess960:
+    dir: "./engines"
+    name: "stockfish"
+    ponder: true
+    silence_stderr: true
+    move_overhead_multiplier: 1.0
+    uci_options:
+      Threads: 6
+      Hash: 512
+      Move Overhead: 150
+      UCI_ShowWDL: true
+    limits: {}
+
+  # --- Atomic: Atomic-Stockfish со своей сетью (+70 Эло к встроенной) ---
+  atomic_bullet:
+    dir: "./engines"
+    name: "atomic-stockfish-linux-x86-64-bmi2"
+    ponder: true
+    silence_stderr: true
+    move_overhead_multiplier: 1.0
+    uci_options:
+      Threads: 4
+      Hash: 256
+      Move Overhead: 80
+      EvalFile: "atomic-ft3b-1p2B.nnue"
+    limits: {}
+
+  atomic_blitz:
+    dir: "./engines"
+    name: "atomic-stockfish-linux-x86-64-bmi2"
+    ponder: true
+    silence_stderr: true
+    move_overhead_multiplier: 1.0
+    uci_options:
+      Threads: 8
+      Hash: 512
+      Move Overhead: 150
+      EvalFile: "atomic-ft3b-1p2B.nnue"
+    limits: {}
+
+  atomic:
+    dir: "./engines"
+    name: "atomic-stockfish-linux-x86-64-bmi2"
+    ponder: true
+    silence_stderr: true
+    move_overhead_multiplier: 1.0
+    uci_options:
+      Threads: 6
+      Hash: 512
+      Move Overhead: 200
+      EvalFile: "atomic-ft3b-1p2B.nnue"
+    limits: {}
+
+  # --- Horde: специализированный движок ---
+  horde:
+    dir: "./engines"
+    name: "horde-stockfish"
+    ponder: true
+    silence_stderr: true
+    move_overhead_multiplier: 1.0
+    uci_options:
+      Threads: 6
+      Hash: 512
+      Move Overhead: 150
+    limits: {}
+
+  # --- Остальные варианты: Fairy-Stockfish 16 с вариантными сетями ---
+  antichess:
+    dir: "./engines"
+    name: "fairy-stockfish-largeboard-dev-bmi2"
+    ponder: true
+    silence_stderr: true
+    move_overhead_multiplier: 1.0
+    uci_options:
+      Threads: 6
+      Hash: 512
+      Move Overhead: 150
+      EvalFile: "antichess-dd3cbe53cd4e.nnue"
+    limits: {}
+
+  crazyhouse:
+    dir: "./engines"
+    name: "fairy-stockfish-largeboard-dev-bmi2"
+    ponder: true
+    silence_stderr: true
+    move_overhead_multiplier: 1.0
+    uci_options:
+      Threads: 6
+      Hash: 512
+      Move Overhead: 150
+      EvalFile: "crazyhouse-8ebf84784ad2.nnue"
+    limits: {}
+
+  kingofthehill:
+    dir: "./engines"
+    name: "fairy-stockfish-largeboard-dev-bmi2"
+    ponder: true
+    silence_stderr: true
+    move_overhead_multiplier: 1.0
+    uci_options:
+      Threads: 4
+      Hash: 512
+      Move Overhead: 150
+      EvalFile: "kingofthehill-978b86d0e6a4.nnue"
+    limits: {}
+
+  racingkings:
+    dir: "./engines"
+    name: "fairy-stockfish-largeboard-dev-bmi2"
+    ponder: true
+    silence_stderr: true
+    move_overhead_multiplier: 1.0
+    uci_options:
+      Threads: 6
+      Hash: 512
+      Move Overhead: 150
+      EvalFile: "racingkings-636b95f085e3.nnue"
+    limits: {}
+
+  "3check":
+    dir: "./engines"
+    name: "fairy-stockfish-largeboard-dev-bmi2"
+    ponder: true
+    silence_stderr: true
+    move_overhead_multiplier: 1.0
+    uci_options:
+      Threads: 6
+      Hash: 512
+      Move Overhead: 150
+      EvalFile: "3check-cb5f517c228b.nnue"
+    limits: {}
+
+  # Любой неучтённый вариант — тот же Fairy-Stockfish.
+  variants:
+    dir: "./engines"
+    name: "fairy-stockfish-largeboard-dev-bmi2"
+    ponder: true
+    silence_stderr: true
+    move_overhead_multiplier: 1.0
+    uci_options:
+      Threads: 4
+      Hash: 512
+      Move Overhead: 150
+    limits: {}
+
+# Локальные таблицы эндшпилей.
+syzygy:
+  standard:
     enabled: true
-    book:
-      standard:
-        - engines/books/gm2001.bin
-        - engines/books/standard.bin
-      chess960:
-        - engines/books/chess960.bin
-      atomic:
-        - engines/books/atomic.bin
-      antichess:
-        - engines/books/antichess.bin
-      crazyhouse:
-        - engines/books/crazyhouse.bin
-      horde:
-        - engines/books/horde.bin
-      kingofthehill:
-        - engines/books/kingofthehill.bin
-      racingkings:
-        - engines/books/racingkings.bin
-      3check:
-        - engines/books/3check.bin
-    min_weight: 70                # ??????????? ???? ?????, ??? ???? ??????? ????? ??? ?? ~100 ??????.
-    selection: "best_move"        # ?????? ?????????? ??? ?????: ?????? ????? ?? ????? ?? ?????.
-    max_depth: 8
-    normalization: "max"
+    paths:
+      - "./engines/syzygy/standard"
+    max_pieces: 5
+    instant_play: true
+  antichess:
+    enabled: false
+    paths: []
+    max_pieces: 0
+    instant_play: false
+  atomic:
+    enabled: true
+    paths:
+      - "./engines/syzygy/atomic"
+    max_pieces: 5
+    instant_play: true
 
-  draw_or_resign:
-    resign_enabled: false          # В atomic сдача по оценке опасна — выключено.
-    resign_score: -1000
-    resign_for_egtb_minus_two: true
-    resign_moves: 3
-    offer_draw_enabled: true   # ??????? ????? ? ??????? ????????? (??. draw_only_as_black)
-    draw_only_as_black: true   # ?????? ????? ?? ?????????? ? ?? ?????????.
-    offer_draw_score: 0          # ????? ???????????? ??? ?????? ????? ????
-    offer_draw_for_egtb_zero: true   # ??????? ??????? ??????? ? ??????? ??? ???????
-    offer_draw_moves: 10
-    offer_draw_pieces: 10
+gaviota:
+  enabled: false
+  paths: []
+  max_pieces: 0
 
-  online_moves:
-    max_out_of_book_moves: 10
-    max_retries: 2
-    chessdb_book:
-      enabled: false
-      min_time: 20
-      max_time: 10800
-      move_quality: "good"
-      min_depth: 20
-    lichess_cloud_analysis:
-      enabled: false
-      min_time: 20
-      max_time: 10800
-      move_quality: "best"
-      max_score_difference: 50
-      min_depth: 20
-      min_knodes: 0
-    lichess_opening_explorer:
-      enabled: false
-      min_time: 20
-      max_time: 10800
-      source: "masters"
-      player_name: ""
-      sort: "winrate"
-      min_games: 10
-    online_egtb:
-      enabled: true                # Идеальные эндшпили (у lichess есть таблицы
-      min_time: 8                  # для standard, antichess и atomic).
-      max_time: 10800
-      max_pieces: 6
-      source: "lichess"
-      move_quality: "best"
+# Дебютные книги. Веса в наших книгах считаются от лица ходящего,
+# поэтому везде выбираем сильнейший ход.
+opening_books:
+  enabled: true
+  priority: 400
+  books:
+    standard:
+      selection: best_move
+      max_depth: 8
+      allow_repetitions: false
+      names:
+        - GM2001
+        - StandardBook
+    chess960:
+      selection: best_move
+      max_depth: 8
+      allow_repetitions: false
+      names:
+        - Chess960Book
+    atomic:
+      selection: best_move
+      max_depth: 8
+      allow_repetitions: false
+      names:
+        - AtomicBook
+    antichess:
+      selection: best_move
+      max_depth: 8
+      allow_repetitions: false
+      names:
+        - AntichessBook
+    crazyhouse:
+      selection: best_move
+      max_depth: 8
+      allow_repetitions: false
+      names:
+        - CrazyhouseBook
+    horde:
+      selection: best_move
+      max_depth: 8
+      allow_repetitions: false
+      names:
+        - HordeBook
+    kingofthehill:
+      selection: best_move
+      max_depth: 8
+      allow_repetitions: false
+      names:
+        - KingOfTheHillBook
+    racingkings:
+      selection: best_move
+      max_depth: 8
+      allow_repetitions: false
+      names:
+        - RacingKingsBook
+    "3check":
+      selection: best_move
+      max_depth: 8
+      allow_repetitions: false
+      names:
+        - ThreeCheckBook
 
-  lichess_bot_tbs:
-    syzygy:
-      enabled: false               # Локальных таблиц нет — не нужны.
-      paths:
-        - "engines/syzygy"
-      max_pieces: 7
-      move_quality: "best"
-    gaviota:
-      enabled: false
-      paths:
-        - "engines/gaviota"
-      max_pieces: 5
-      min_dtm_to_consider_as_wdl_1: 120
-      move_quality: "best"
+# Онлайн-источники ходов: включаются только когда на часах достаточно времени,
+# иначе сетевой запрос съест время в пуле.
+online_moves:
+  opening_explorer:
+    enabled: false
+    priority: 300
+    only_without_book: false
+    use_for_variants: false
+    allow_repetitions: false
+    min_time: 10
+    timeout: 5
+    min_games: 5
+    only_with_wins: false
+    selection: "performance"
+    anti: false
+  lichess_cloud:
+    enabled: true
+    priority: 200
+    only_without_book: false
+    use_for_variants: false
+    allow_repetitions: false
+    trust_eval: true
+    min_eval_depth: 20
+    min_time: 25
+    timeout: 5
+  chessdb:
+    enabled: true
+    priority: 100
+    only_without_book: false
+    allow_repetitions: false
+    trust_eval: true
+    min_time: 25
+    timeout: 5
+    best_move: true
+  atomicdb:
+    enabled: true
+    priority: 100
+    only_without_book: false
+    allow_repetitions: false
+    trust_eval: true
+    min_time: 15
+    timeout: 5
+  online_egtb:
+    enabled: true
+    min_time: 8
+    timeout: 5
 
-# --------------------------- ОБЩИЕ ПАРАМЕТРЫ --------------------------------
-abort_time: 30                     # Отменять партию, если соперник молчит (первые 6 ходов).
-fake_think_time: false
-rate_limiting_delay: 0
-move_overhead: 300                # ????? ?? ????: ???? ????????? ???? ?? ???????.                 # Мс, вычитаемые из часов на каждый ход (в пуле каждая мс на счету).
-max_takebacks_accepted: 0
-quit_after_all_games_finish: false
+# Ничьи: белыми играем только на победу (не предлагаем, не принимаем,
+# избегаем повторений), чёрными ничья — хороший результат.
+offer_draw:
+  enabled: true
+  score: 10
+  consecutive_moves: 5
+  min_game_length: 30
+  against_humans: false
+  only_as_black: true
+  never_draw_as_white: true
+
+resign:
+  enabled: false
+  score: -1000
+  consecutive_moves: 5
+  against_humans: false
+
+# Ограничение времени хода долей остатка: в пуле 30+0 движок иначе
+# тратит 2-3 секунды на отдельных ходах и сжигает половину часов.
+move_time_cap:
+  ultrabullet: 0.03
+  bullet: 0.04
+  blitz: 0.08
+
+challenge:
+  concurrency: 2
+  max_takebacks: 3
+  human:
+    bullet_with_increment_only: false
+    min_increment: 0
+    max_increment: 20
+    min_initial: 30
+    max_initial: 1800
+    max_estimated_game_duration: 30
+    variants:
+      - standard
+      - chess960
+      - fromPosition
+      - antichess
+      - atomic
+      - crazyhouse
+      - horde
+      - kingOfTheHill
+      - racingKings
+      - threeCheck
+    time_controls:
+      - bullet
+      - blitz
+      - rapid
+      - classical
+    modes:
+      - casual
+      - rated
+  bot:
+    bullet_with_increment_only: false
+    min_increment: 0
+    max_increment: 20
+    min_initial: 30
+    max_initial: 1800
+    max_estimated_game_duration: 30
+    variants:
+      - standard
+      - chess960
+      - fromPosition
+      - antichess
+      - atomic
+      - crazyhouse
+      - horde
+      - kingOfTheHill
+      - racingKings
+      - threeCheck
+    time_controls:
+      - bullet
+      - blitz
+      - rapid
+      - classical
+    modes:
+      - casual
+      - rated
 
 correspondence:
-  move_time: 60
-  checkin_period: 300
-  disconnect_time: 150
-  ponder: false
+  limits:
+    time: 10.0
 
-# ------------------------------ ВЫЗОВЫ --------------------------------------
-challenge:
-  concurrency: 2                   # 2 партии: в арене спаривание не пропускается, пока идёт другая игра.                   # Одна партия за раз: все ядра одному движку.
-  games_reserved_for_humans: 0
-  sort_by: "best"                  # "best" или "first".
-  preference: "none"
-  accept_bot: true                 # Принимать вызовы других ботов.
-  only_bot: false
-  max_increment: 20
-  min_increment: 0
-  max_base: 1800
-  min_base: 30                     # Принимаем даже 30+0 (это ещё bullet), но не ultraBullet.
-  variants:                        # ВСЕ варианты lichess.
+matchmaking:
+  delay: 120
+  timeout: 5
+  selection: weighted_random
+  types:
+    atomic_bullet:
+      tc: 1+0
+      variant: atomic
+    atomic_blitz:
+      tc: 3+0
+      variant: atomic
+    standard_blitz:
+      tc: 3+0
+    standard_bullet:
+      tc: 1+0
+    antichess_bullet:
+      tc: 1+0
+      variant: antichess
+    crazyhouse_blitz:
+      tc: 3+0
+      variant: crazyhouse
+    horde_bullet:
+      tc: 1+0
+      variant: horde
+    kingofthehill_bullet:
+      tc: 1+0
+      variant: kingOfTheHill
+    racingkings_bullet:
+      tc: 1+0
+      variant: racingKings
+    threecheck_bullet:
+      tc: 1+0
+      variant: threeCheck
+
+tournament:
+  waiting_period: 1
+  tracked_users: []
+  tracked_teams: []
+  variants:
     - standard
-    - fromPosition
     - chess960
+    - fromPosition
     - antichess
     - atomic
     - crazyhouse
@@ -234,50 +482,27 @@ challenge:
     - kingOfTheHill
     - racingKings
     - threeCheck
-  time_controls:
-    - bullet
-    - blitz
-    - rapid
-    - classical
-  modes:
-    - casual
-    - rated
-  min_rating: 0
-  max_rating: 4000
-  bullet_requires_increment: false  # В пуле доп. время часто 0 — 30+0 и 60+0 принимаем.
-  max_simultaneous_games_per_user: 3
 
-# ------------------------------ ПРИВЕТСТВИЯ ---------------------------------
-greeting:
-  hello: "Привет, {opponent}! Я {me} — бот. Любой вариант, любое время. Удачи!"
-  goodbye: "Спасибо за игру!"
-  hello_spectators: "Привет! Я {me}. Пишите !help, чтобы увидеть команды."
-  goodbye_spectators: "Спасибо, что смотрели!"
+messages:
+  greeting: "Hi! BestBotAtomic here. Good luck!"
+  goodbye: "Good game!"
+  greeting_spectators: "Hi everyone!"
+  goodbye_spectators: "Thanks for watching!"
 
-# ------------------------------- PGN ----------------------------------------
-pgn_directory: "game_records"
-pgn_file_grouping: "all"
+whitelist: []
 
-# --------------------------- ВЫЗОВ ДРУГИХ БОТОВ -----------------------------
-matchmaking:
-  allow_matchmaking: true          # Сам вызывает других ботов, когда простаивает.
-  allow_during_games: false
-  challenge_variant: "random"      # Вариант выбирается случайно из challenge.variants.
-  challenge_timeout: 15            # Через 15 минут простоя — новый вызов.
-  challenge_initial_time:
-    - 30
-    - 60
-    - 120
-    - 180
-  challenge_increment:
-    - 0
-    - 1
-    - 2
-    - 3
-  # Явные границы рейтинга: пока у бота нет рейтинга, opponent_rating_difference
-  # считается от условных 3000 и отсекает половину ботов.
-  opponent_min_rating: 600
-  opponent_max_rating: 4000
-  rating_preference: "none"
-  challenge_mode: "rated"          # Рейтинговые игры: другие боты их принимают охотнее.
-  challenge_filter: "fine"
+blacklist: []
+
+online_blacklists: []
+
+books:
+  GM2001: "./engines/books/gm2001.bin"
+  StandardBook: "./engines/books/standard.bin"
+  Chess960Book: "./engines/books/chess960.bin"
+  AtomicBook: "./engines/books/atomic.bin"
+  AntichessBook: "./engines/books/antichess.bin"
+  CrazyhouseBook: "./engines/books/crazyhouse.bin"
+  HordeBook: "./engines/books/horde.bin"
+  KingOfTheHillBook: "./engines/books/kingofthehill.bin"
+  RacingKingsBook: "./engines/books/racingkings.bin"
+  ThreeCheckBook: "./engines/books/3check.bin"

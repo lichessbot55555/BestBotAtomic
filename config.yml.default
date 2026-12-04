@@ -1,256 +1,292 @@
-token: "xxxxxxxxxxxxxxxxxxxxxx"    # Lichess OAuth2 Token.
-url: "https://lichess.org/"        # Lichess base URL.
+token: "XXXXXXXXXXXXXXXXXXXXXXXX"         # Lichess OAuth2 Token.
 
-engine:                            # Engine settings.
-  dir: "./engines/"                # Directory containing the engine. This can be an absolute path or one relative to lichess-bot/.
-  name: "engine_name"              # Binary name of the engine to use.
-  debug: False                     # When enabled, log all startup communication with the engine.
-# interpreter: "java"
-# interpreter_options:
-#   - "-jar"
-  working_dir: ""                  # Directory where the chess engine will read and write files. If blank or missing, the current directory is used.
-                                   # NOTE: If working_dir is set, the engine will look for files and directories relative to this directory, not where lichess-bot was launched. Absolute paths are unaffected.
-  protocol: "uci"                  # "uci", "xboard" or "homemade"
-  ponder: true                     # Think on opponent's time.
+engines:
+  standard:                               # Engine used for standard chess and when no suitable special engine is configured.
+    dir: "./engines"                      # Directory containing the engine.
+    name: "engine_executable"             # Binary name of the engine to use.
+    ponder: true                          # Think on opponent's time.
+    silence_stderr: false                 # Suppresses stderr output.
+    move_overhead_multiplier: 1.0         # Increase if your bot flags games too often. Default move overhead is 1 second per 1 minute initital time.
+    uci_options:                          # Arbitrary UCI options passed to the engine.
+      Threads: 4                          # Max CPU threads the engine can use.
+      Hash: 256                           # Max memory (in megabytes) the engine can allocate.
+      Move Overhead: 100                  # Increase if your bot flags games too often.
+    limits:                               # Limits that end the move calculation early.
+#     time: 5.0                           # Max time per move in seconds.
+#     depth: 26                           # Max depth per move.
+#     nodes: 4000000                      # Max nodes per move.
+# variants:                               # Engine used for variants when no suitable special engine is configured.
+#   dir: "./engines"                      # Directory containing the engine.
+#   name: "variant_engine_executable"     # Binary name of the engine to use.
+#   ponder: true                          # Think on opponent's time.
+#   silence_stderr: false                 # Suppresses stderr output.
+#   move_overhead_multiplier: 1.0         # Increase if your bot flags games too often. Default move overhead is 1 second per 1 minute initital time.
+#   uci_options:                          # Arbitrary UCI options passed to the engine.
+#     Threads: 4                          # Max CPU threads the engine can use.
+#     Hash: 256                           # Max memory (in megabytes) the engine can allocate.
+#     Move Overhead: 100                  # Increase if your bot flags games too often.
+#   limits:                               # Limits that end the move calculation early.
+#     time: 5.0                           # Max time per move in seconds.
+#     depth: 26                           # Max depth per move.
+#     nodes: 4000000                      # Max nodes per move.
+# Use the same pattern for 'bullet', 'blitz', 'rapid', 'classical', 'correspondence', time controls in initial_minutes+increment_seconds format,
+# 'antichess', 'atomic', 'chess960', 'crazyhouse', 'horde', 'kingofthehill', 'racingkings' and '3check' as well.
+# Append '_white', '_black', '_human', '_bot', '_rated', '_casual' and/or '_tournament'
+# to use the engine only as the specific color, against humans / bots, in rated / casual games or in tournaments.
 
-  polyglot:
-    enabled: false                 # Activate polyglot book.
-    book:
-      standard:                    # List of book file paths for variant standard.
-        - engines/book1.bin
-        - engines/book2.bin
-#     atomic:                      # List of book file paths for variant atomic.
-#       - engines/atomicbook1.bin
-#       - engines/atomicbook2.bin
-#     etc.
-#     Use the same pattern for 'chess960', 'giveaway' (antichess), 'crazyhouse', 'horde', 'kingofthehill', 'racingkings' and '3check' as well.
-    min_weight: 1                  # Does not select moves with weight below min_weight (min 0, max: 100 if normalization isn't "none" else 65535).
-    selection: "weighted_random"   # Move selection is one of "weighted_random", "uniform_random" or "best_move" (but not below the min_weight in the 2nd and 3rd case).
-    max_depth: 20                  # How many moves from the start to take from the book.
-    normalization: "none"          # Normalization method for the book weights. One of "none", "sum", or "max".
+syzygy:
+  standard:
+    enabled: false                        # Activate local syzygy endgame tablebases.
+    paths:                                # Paths to local syzygy endgame tablebases.
+      - "/path/to/standard/syzygy"
+    max_pieces: 7                         # Count of max pieces in the local syzygy endgame tablebases.
+    instant_play: true                    # Whether the bot should play directly from syzygy without engine if possible.
+  antichess:
+    enabled: false                        # Activate local syzygy endgame tablebases.
+    paths:                                # Paths to local syzygy endgame tablebases.
+      - "/path/to/antichess/syzygy"
+    max_pieces: 6                         # Count of max pieces in the local syzygy endgame tablebases.
+    instant_play: true                    # Whether the bot should play directly from syzygy without engine if possible.
+  atomic:
+    enabled: false                        # Activate local syzygy endgame tablebases.
+    paths:                                # Paths to local syzygy endgame tablebases.
+      - "/path/to/atomic/syzygy"
+    max_pieces: 6                         # Count of max pieces in the local syzygy endgame tablebases.
+    instant_play: true                    # Whether the bot should play directly from syzygy without engine if possible.
 
-  draw_or_resign:
-    resign_enabled: false          # Whether or not the bot should resign.
-    resign_score: -1000            # If the score is less than or equal to this value, the bot resigns (in cp).
-    resign_for_egtb_minus_two: true # If true the bot will resign in positions where the online_egtb returns a wdl of -2.
-    resign_moves: 3                # How many moves in a row the score has to be below the resign value.
-    offer_draw_enabled: true       # Whether or not the bot should offer/accept draw.
-    offer_draw_score: 0            # If the absolute value of the score is less than or equal to this value, the bot offers/accepts draw (in cp).
-    offer_draw_for_egtb_zero: true # If true the bot will offer/accept draw in positions where the online_egtb returns a wdl of 0.
-    offer_draw_moves: 10           # How many moves in a row the absolute value of the score has to be below the draw value.
-    offer_draw_pieces: 10          # Only if the pieces on board are less than or equal to this value, the bot offers/accepts draw.
+gaviota:
+  enabled: false                          # Activate local gaviota endgame tablebases.
+  paths:                                  # Paths to local gaviota endgame tablebases.
+    - "/path/to/gaviota"
+  max_pieces: 5                           # Count of max pieces in the local gaviota endgame tablebases.
 
-  online_moves:
-    max_out_of_book_moves: 10      # Stop using online opening books after they don't have a move for 'max_out_of_book_moves' positions. Doesn't apply to the online endgame tablebases.
-    max_retries: 2                 # The maximum amount of retries when getting an online move.
-    # max_depth: 10                # How many moves from the start to take from online books. Default is no limit.
-    chessdb_book:
-      enabled: false               # Whether or not to use chessdb book.
-      min_time: 20                 # Minimum time (in seconds) to use chessdb book.
-      max_time: 10800              # Maximum starting game time (in seconds) to use chessdb book.
-      move_quality: "good"         # One of "all", "good", "best".
-      min_depth: 20                # Only for move_quality: "best".
-    lichess_cloud_analysis:
-      enabled: false               # Whether or not to use lichess cloud analysis.
-      min_time: 20                 # Minimum time (in seconds) the bot must have to use cloud analysis.
-      max_time: 10800              # Maximum starting game time (in seconds) the bot must have to use cloud analysis.
-      move_quality: "best"         # One of "good", "best".
-      max_score_difference: 50     # Only for move_quality: "good". The maximum score difference (in cp) between the best move and the other moves.
-      min_depth: 20
-      min_knodes: 0
-    lichess_opening_explorer:
-      enabled: false
-      min_time: 20
-      max_time: 10800              # Maximum starting game time (in seconds) the bot must have to use the lichess opening explorer.
-      source: "masters"            # One of "lichess", "masters", "player"
-      player_name: ""              # The lichess username. Leave empty for the bot's username to be used. Used only when source is "player".
-      sort: "winrate"              # One of "winrate", "games_played"
-      min_games: 10                # Minimum number of times a move must have been played to be chosen.
-    online_egtb:
-      enabled: false               # Whether or not to enable online endgame tablebases.
-      min_time: 20                 # Minimum time (in seconds) the bot must have to use online EGTBs.
-      max_time: 10800              # Maximum starting game time (in seconds) the bot must have to use online EGTBs.
-      max_pieces: 8                # Maximum number of pieces on the board to use endgame tablebases.
-      source: "lichess"            # One of "lichess", "chessdb".
-      move_quality: "best"         # One of "best" or "suggest" (it takes all the moves with the same WDL and tells the engine to only consider these; will move instantly if there is only 1 "good" move).
+opening_books:
+  enabled: false                          # Activate opening books.
+  priority: 400                           # Priority with which this move source is used. Higher priority is used first.
+  books:
+#   bullet:
+#     selection: weighted_random          # Move selection is one of "weighted_random", "uniform_random" or "best_move".
+#     names:                              # List of names of books to use in bullet.
+#       - BulletBook
+#       - DefaultBook
+#   standard_black:
+#     selection: best_move                # Move selection is one of "weighted_random", "uniform_random" or "best_move".
+#     names:                              # List of names of books to use as black.
+#       - BlackBook
+    standard:
+      selection: weighted_random          # Move selection is one of "weighted_random", "uniform_random" or "best_move".
+#     max_depth: 16                       # Half move max depth. (Comment this line for max depth)
+#     max_moves: 1                        # Max number of moves played from opening books. (Comment this line for max moves)
+#     allow_repetitions: false            # Whether the book can create repetitions on the board. Can lead to unintentional draws.
+      names:                              # List of names of books to use if there is no specific book for the time control, white, black or chess960.
+        - DefaultBook
+#   Use the same pattern for 'bullet', 'blitz', 'rapid', 'classical', 'correspondence', time controls in initial_minutes+increment_seconds format,
+#   'antichess', 'atomic', 'chess960', 'crazyhouse', 'horde', 'kingofthehill', 'racingkings' and '3check' as well.
+#   Append '_white', '_black', '_human', '_bot', '_rated', '_casual' and/or '_tournament'
+#   to use the book only as the specific color, against humans / bots, in rated / casual games or in tournaments.
 
-  lichess_bot_tbs:                 # The tablebases list here will be read by lichess-bot, not the engine.
-    syzygy:
-      enabled: false               # Whether or not to use local syzygy endgame tablebases.
-      paths:                       # Paths to Syzygy endgame tablebases.
-        - "engines/syzygy"
-      max_pieces: 7                # Maximum number of pieces in the endgame tablebase.
-      move_quality: "best"         # One of "best" or "suggest" (it takes all the moves with the same WDL and tells the engine to only consider these; will move instantly if there is only 1 "good" move).
-    gaviota:
-      enabled: false               # Whether or not to use local gaviota endgame tablebases.
-      paths:
-        - "engines/gaviota"
-      max_pieces: 5
-      min_dtm_to_consider_as_wdl_1: 120 # The minimum DTM to consider as syzygy WDL=1/-1. Set to 100 to disable.
-      move_quality: "best"         # One of "best" or "suggest" (it takes all the moves with the same WDL and tells the engine to only consider these; will move instantly if there is only 1 "good" move).
+online_moves:
+  opening_explorer:
+    enabled: false                        # Activate online moves from Lichess opening explorer. The move that has performed best for this bot is played.
+    priority: 300                         # Priority with which this move source is used. Higher priority is used first.
+#   player: Username                      # Specific player whose Lichess opening explorer should be used, or “masters” to use the masters database.
+    only_without_book: false              # Whether the Lichess opening explorer should only be used if there was no move from a book.
+    use_for_variants: false               # Whether the Lichess opening explorer should be used for other variants than standard and chess960.
+    allow_repetitions: false              # Whether the Lichess opening explorer can create repetitions on the board. Can lead to unintentional draws.
+    min_time: 10                          # Time the bot must have at least to use the online move. +10 seconds in games without increment.
+    timeout: 5                            # Time the server has to respond.
+    min_games: 5                          # Minimum number of games in which the position must have occurred.
+    only_with_wins: false                 # Whether to play only moves that have won before.
+    selection: "performance"              # Move selection is "performance" or "win_rate".
+    anti: false                           # Whether to play the moves in which the opponent performs the worst.
+#   max_depth: 16                         # Half move max depth. (Comment this line for max depth)
+#   max_moves: 1                          # Max number of moves played from Lichess opening explorer. (Comment this line for max moves)
+  lichess_cloud:
+    enabled: false                        # Activate online moves from Lichess cloud eval.
+    priority: 200                         # Priority with which this move source is used. Higher priority is used first.
+    only_without_book: false              # Whether the cloud should only be used if there was no move from a book.
+    use_for_variants: false               # Whether the cloud should be used for other variants than standard and chess960.
+    allow_repetitions: false              # Whether the cloud can create repetitions on the board. Can lead to unintentional draws.
+    trust_eval: false                     # Whether the cloud eval should be trusted for draw offers and resignations.
+    min_eval_depth: 10                    # Minimum evaluation depth.
+    min_time: 10                          # Time the bot must have at least to use the online move. +10 seconds in games without increment.
+    timeout: 5                            # Time the server has to respond.
+#   max_depth: 16                         # Half move max depth. (Comment this line for max depth)
+#   max_moves: 1                          # Max number of moves played from Lichess cloud eval. (Comment this line for max moves)
+  chessdb:
+    enabled: false                        # Activate online moves from https://chessdb.cn/queryc_en/
+    priority: 100                         # Priority with which this move source is used. Higher priority is used first.
+    only_without_book: false              # Whether the chessdb should only be used if there was no move from a book.
+    allow_repetitions: false              # Whether the chessdb can create repetitions on the board. Can lead to unintentional draws.
+    trust_eval: false                     # Whether the chessdb eval should be trusted for draw offers and resignations.
+    min_time: 10                          # Time the bot must have at least to use the online move. +10 seconds in games without increment.
+    timeout: 5                            # Time the server has to respond.
+    best_move: false                      # Whether only the single best move should be played.
+#   max_depth: 16                         # Half move max depth. (Comment this line for max depth)
+#   max_moves: 1                          # Max number of moves played from chessdb. (Comment this line for max moves)
+  atomicdb:
+    enabled: false                        # Activate online moves from https://belzedar.duckdns.org/atomicdb/
+    priority: 100                         # Priority with which this move source is used. Higher priority is used first.
+    only_without_book: false              # Whether the atomicdb should only be used if there was no move from a book.
+    allow_repetitions: false              # Whether the atomicdb can create repetitions on the board. Can lead to unintentional draws.
+    trust_eval: false                     # Whether the atomicdb eval should be trusted for draw offers and resignations.
+    min_time: 10                          # Time the bot must have at least to use the online move. +10 seconds in games without increment.
+    timeout: 5                            # Time the server has to respond.
+#   max_depth: 16                         # Half move max depth. (Comment this line for max depth)
+#   max_moves: 1                          # Max number of moves played from Lichess cloud eval. (Comment this line for max moves)
+  online_egtb:
+    enabled: false                        # Activate online endgame tablebases from Lichess.
+    min_time: 5                           # Time the bot must have at least to use the online move. +10 seconds in games without increment.
+    timeout: 3                            # Time the server has to respond.
 
-# engine_options:                  # Any custom command line params to pass to the engine.
-#   cpuct: 3.1
+offer_draw:
+  enabled: true                           # Activate whether the bot should offer draw.
+  score: 10                               # If the absolute value of the score is less than or equal to this value, the bot offers/accepts draw (in cp)
+  consecutive_moves: 5                    # How many moves in a row the absolute value of the score has to be below the draw value
+  min_game_length: 30                     # Earliest move in which draw is offered.
+  against_humans: true                    # Activate whether these settings should apply against humans.
+# min_rating: 2300                        # Minimum rating of opponent to offer draw.
 
-  homemade_options:
-#   Hash: 256
+resign:
+  enabled: false                          # Activate whether the bot should resign games.
+  score: -1000                            # If the score is less than or equal to this value, the bot resigns (in cp).
+  consecutive_moves: 5                    # How many moves in a row the score has to be below the resign value.
+  against_humans: true                    # Activate whether these settings should apply against humans.
+# min_rating: 2300                        # Minimum rating of opponent to resign.
 
-  uci_options:                     # Arbitrary UCI options passed to the engine.
-    Move Overhead: 100             # Increase if your bot flags games too often.
-    Threads: 4                     # Max CPU threads the engine can use.
-    Hash: 512                      # Max memory (in megabytes) the engine can allocate.
-    SyzygyPath: "./syzygy/"        # Paths to Syzygy endgame tablebases that the engine reads.
-    UCI_ShowWDL: true              # Show the chance of the engine winning.
-#   go_commands:                   # Additional options to pass to the UCI go command.
-#     nodes: 1                     # Search so many nodes only.
-#     depth: 5                     # Search depth ply only.
-#     movetime: 1000               # Integer. Search exactly movetime milliseconds.
+challenge:                                # Incoming challenges.
+  concurrency: 1                          # Number of games to play simultaneously.
+  max_takebacks: 3                        # Maximum number of takebacks granted to a human.
+  human:                                  # Settings when the opponent is a human.
+    bullet_with_increment_only: false     # Whether bullet games should only be accepted with increment.
+#   min_increment: 0                      # Minimum amount of increment to accept a challenge.
+#   max_increment: 180                    # Maximum amount of increment to accept a challenge.
+#   min_initial: 0                        # Minimum amount of initial time to accept a challenge.
+#   max_initial: 10800                    # Maximum amount of initial time to accept a challenge.
+#   max_estimated_game_duration: 15       # Maximum expected duration of a game in minutes.
+#   min_days: 1                           # Minimum number of days per turn to accept a correspondence challenge.
+#   allow_unlimited: false                # Whether unlimited correspondence games should be accepted.
+    variants:                             # Chess variants to accept (https://lichess.org/variant).
+      - standard
+      - chess960
+      - fromPosition
+#     - antichess
+#     - atomic
+#     - crazyhouse
+#     - horde
+#     - kingOfTheHill
+#     - racingKings
+#     - threeCheck
+    time_controls:                        # Speeds or time controls in initial_minutes+increment_seconds format to accept.
+      - bullet
+      - blitz
+      - rapid
+#     - classical
+#     - correspondence
+#     - 25+0
+    modes:                                # Game modes to accept.
+#     - casual                            # Unrated games.
+      - rated                             # Rated games
+  bot:                                    # Settings when the opponent is a BOT.
+    bullet_with_increment_only: false     # Whether bullet games should only be accepted with increment.
+#   min_increment: 0                      # Minimum amount of increment to accept a challenge.
+#   max_increment: 180                    # Maximum amount of increment to accept a challenge.
+#   min_initial: 0                        # Minimum amount of initial time to accept a challenge.
+#   max_initial: 10800                    # Maximum amount of initial time to accept a challenge.
+#   max_estimated_game_duration: 15       # Maximum expected duration of a game in minutes.
+#   min_days: 1                           # Minimum number of days per turn to accept a correspondence challenge.
+#   allow_unlimited: false                # Whether unlimited correspondence games should be accepted.
+    variants:                             # Chess variants to accept (https://lichess.org/variant).
+      - standard
+      - chess960
+      - fromPosition
+#     - antichess
+#     - atomic
+#     - crazyhouse
+#     - horde
+#     - kingOfTheHill
+#     - racingKings
+#     - threeCheck
+    time_controls:                        # Speeds or time controls in initial_minutes+increment_seconds format to accept.
+      - bullet
+      - blitz
+      - rapid
+#     - classical
+#     - correspondence
+#     - 25+0
+    modes:                                # Game modes to accept.
+#     - casual                            # Unrated games.
+      - rated                             # Rated games
 
-# xboard_options:                  # Arbitrary XBoard options passed to the engine.
-#   cores: "4"
-#   memory: "4096"
-#   egtpath:                       # Directory containing egtb (endgame tablabases), relative to this project. For 'xboard' engines.
-#     gaviota: "Gaviota path"
-#     nalimov: "Nalimov Path"
-#     scorpio: "Scorpio Path"
-#     syzygy: "Syzygy Path"
-#   go_commands:                   # Additional options to pass to the XBoard go command.
-#     depth: 5                     # Search depth ply only.
-#     Do note that the go commands 'movetime' and 'nodes' are invalid and may cause bad time management for XBoard engines.
+correspondence:                           # Settings for correspondence games.
+  limits:                                 # Limits used when the selected engine has no limits configured.
+    time: 10.0                            # Max time per move in seconds.
+#   depth: 26                             # Max depth per move.
+#   nodes: 4000000                        # Max nodes per move.
 
-  silence_stderr: false            # Some engines (yes you, Leela) are very noisy.
+matchmaking:
+  delay: 480                              # Time in seconds the bot must be idle before a new challenge is started.
+  timeout: 5                              # Time until a challenge is canceled.
+  selection: weighted_random              # Matchmkaing type selection is one of "weighted_random", "sequential" or "cyclic".
+  types:                                  # Matchmaking types of which one is selected before each game.
+    blitz:                                # Arbitrary name of the matchmaking type. Names must be unique.
+      tc: 3+1                             # Time control in initial_minutes+increment_seconds format.
+#   casual_chess960:
+#     tc: 8+1
+#     rated: false
+#     variant: chess960
+#   optional_settings:
+#     rated: true                         # Whether matchmaking should play rated games. Default: true
+#     variant: standard                   # Chess variant (https://lichess.org/variant) to challenge. Default: standard
+#     weight: 100                         # Weight with which this type is selected. Default: Types are played according to their time control.
+#     multiplier: 15                      # Multiplier for calculating timeouts in matchmaking. Default: smart multiplier calculation.
+#     min_rating_diff: 0                  # Minimum rating distance to opponent. Default: 0
+#     max_rating_diff: 300                # Maximum rating distance to opponent.
 
-abort_time: 30                     # Time to abort a game in seconds when there is no activity.
-fake_think_time: false             # Artificially slow down the bot to pretend like it's thinking.
-rate_limiting_delay: 0             # Time (in ms) to delay after sending a move to prevent "Too Many Requests" errors.
-move_overhead: 2000                # Increase if your bot flags games too often.
-max_takebacks_accepted: 0          # The number of times to allow an opponent to take back a move in a game.
-quit_after_all_games_finish: false # If set to true, then pressing Ctrl-C to quit will only stop lichess-bot after all current games have finished.
-
-correspondence:
-  move_time: 60                    # Time in seconds to search in correspondence games.
-  checkin_period: 300              # How often to check for opponent moves in correspondence games after disconnecting.
-  disconnect_time: 150             # Time before disconnecting from a correspondence game.
-  ponder: false                    # Ponder in correspondence games the bot is connected to.
-
-challenge:                         # Incoming challenges.
-  concurrency: 1                   # Number of games to play simultaneously.
-  games_reserved_for_humans: 0     # Number of game slots (out of concurrency) kept free for human challengers. Bot games are limited to (concurrency - this) so humans can always challenge.
-  sort_by: "best"                  # Possible values: "best" and "first".
-  preference: "none"               # Possible values: "none", "human", "bot".
-  accept_bot: true                 # Accepts challenges coming from other bots.
-  only_bot: false                  # Accept challenges by bots only.
-  max_increment: 20                # Maximum amount of increment to accept a challenge in seconds. The max is 180. Set to 0 for no increment.
-  min_increment: 0                 # Minimum amount of increment to accept a challenge in seconds.
-  max_base: 1800                   # Maximum amount of base time to accept a challenge in seconds. The max is 10800 (3 hours).
-  min_base: 0                      # Minimum amount of base time to accept a challenge in seconds.
-  max_days: 14                     # Maximum number of days per move to accept a challenge for a correspondence game.
-                                   # Unlimited games can be accepted by removing this field or specifying .inf
-  min_days: 1                      # Minimum number of days per move to accept a challenge for a correspondence game.
-  variants:                        # Chess variants to accept (https://lichess.org/variant).
+tournament:
+  waiting_period: 1                       # Time in minutes the bot doesn't start any other game before a tournament begins.
+  tracked_users:                          # Users whose tournaments are automatically joined.
+#   - Username1
+#   - Username2
+  tracked_teams:                          # Team IDs whose tournaments are automatically joined. (The ID can be found in the URL of a team page.)
+#   - TeamID1
+#   - TeamID2
+# own_team: TeamID                        # Own team that is used to join team battles.
+  variants:                               # Chess variants to join automatically (https://lichess.org/variant).
     - standard
-#   - fromPosition
+    - chess960
+    - fromPosition
 #   - antichess
 #   - atomic
-#   - chess960
 #   - crazyhouse
 #   - horde
 #   - kingOfTheHill
 #   - racingKings
 #   - threeCheck
-  time_controls:                   # Time controls to accept (bots are not allowed to play ultraBullet).
-    - bullet
-    - blitz
-    - rapid
-    - classical
-#   - correspondence
-  modes:                           # Game modes to accept.
-    - casual                       # Unrated games.
-    - rated                        # Rated games - must comment if the engine doesn't try to win.
-# block_list:                      # List of users from which the challenges are always declined.
-#   - user1
-#   - user2
-# online_block_list:               # The urls from which to retrieve a list of bot names that will not be challenged. The list should be a text file where each line contains the name of a blocked bot
-#   - example.com/blocklist
-# allow_list:                      # List of users from which challenges are exclusively accepted, all others being declined. If empty, challenges from all users may be accepted.
-#   - user3
-#   - user4
-# recent_bot_challenge_age: 60     # Maximum age of a bot challenge to be considered recent in seconds
-# max_recent_bot_challenges: 2     # Maximum number of recent challenges that can be accepted from the same bot
-# min_rating: 0                   # Minimum rating of the challenger to accept a challenge.
-# max_rating: 4000                # Maximum rating of the challenger to accept a challenge. The maximum rating in lichess is 4000.
-# rating_difference: 300          # Maximum rating difference between the bot and the challenger. Overrides min_rating and max_rating if set.
-  bullet_requires_increment: false # Require that bullet game challenges from bots have a non-zero increment
-  max_simultaneous_games_per_user: 5  # Maximum number of simultaneous games with the same user
 
-greeting:
+messages:
   # Optional substitution keywords (include curly braces):
-  #   {opponent} to insert opponent's name
-  #   {me} to insert bot's name
+  #   {opponent} to insert the opponent's name
+  #   {me} to insert our name
+  #   {engine} to insert engine name
+  #   {cpu} to insert CPU information
+  #   {ram} to insert RAM size
   # Any other words in curly braces will be removed.
-  hello: "Hi! I'm {me}. Good luck! Type !help for a list of commands I can respond to." # Message to send to opponent chat at the start of a game
-  goodbye: "Good game!" # Message to send to opponent chat at the end of a game
-  hello_spectators: "Hi! I'm {me}. Type !help for a list of commands I can respond to." # Message to send to spectator chat at the start of a game
-  goodbye_spectators: "Thanks for watching!" # Message to send to spectator chat at the end of a game
+  greeting: "Hey, I'm running {engine}. Good luck! Type !help for a list of commands." # Message sent to the opponent at the beginning of a game.
+  goodbye: "Good game, see you next time."                                             # Message sent to the opponent after the end of a game.
+  greeting_spectators: "Hey, I'm running {engine}. Type !help for a list of commands." # Message sent to the spectators at the beginning of a game.
+  goodbye_spectators: "Thanks for watching."                                           # Message sent to the spectators after the end of a game.
 
-# pgn_directory: "game_records"    # A directory where PGN-format records of the bot's games are kept
-# pgn_file_grouping: "game"        # How to group games into files. Options are "game", "opponent", and "all"
-                                   # "game" (default) - every game is written to a different file named "{White name} vs. {Black name} - {lichess game ID}.pgn"
-                                   # "opponent" - every game with a given opponent is written to a file named "{Bot name} games vs. {Opponent name}.pgn"
-                                   # "all" - every game is written to a single file named "{Bot name} games.pgn"
+whitelist:                                # List of users whose challenges are always accepted.
+# - Username1
+# - Username2
 
-matchmaking:
-  allow_matchmaking: false         # Set it to 'true' to challenge other bots.
-  allow_during_games: false        # Set it to 'true' to create challenges during long games.
-  challenge_variant: "random"      # If set to 'random', the bot will choose one variant from the variants enabled in 'challenge.variants'.
-  challenge_timeout: 30            # Create a challenge after being idle for 'challenge_timeout' minutes. The minimum is 1 minute.
-  challenge_initial_time:          # Initial time in seconds of the challenge (to be chosen at random).
-    - 60
-    - 180
-  challenge_increment:             # Increment in seconds of the challenge (to be chosen at random).
-    - 1
-    - 2
-#  challenge_days:                 # Days for correspondence challenge (to be chosen at random).
-#    - 1
-#    - 2
-# opponent_min_rating: 600         # Opponents rating should be above this value (600 is the minimum rating in lichess).
-# opponent_max_rating: 4000        # Opponents rating should be below this value (4000 is the maximum rating in lichess).
-  opponent_rating_difference: 300  # The maximum difference in rating between the bot's rating and opponent's rating.
-  rating_preference: "none"        # One of "none", "high", "low".
-  challenge_mode: "random"         # Set it to the mode in which challenges are sent. Possible options are 'casual', 'rated' and 'random'.
-  challenge_filter: none           # If a bot declines a challenge, do not issue a similar challenge to that bot. Possible options are 'none', 'coarse', and 'fine'.
-# block_list:                      # The list of bots that will not be challenged
-#   - user1
-#   - user2
-# online_block_list:               # The urls from which to retrieve a list of bot names that will not be challenged. The list should be a text file where each line contains the name of a blocked bot
-#   - example.com/blocklist
-  include_challenge_block_list: false  # Do not challenge bots in the challenge: block_list/online_block_list in addition to the matchmaking block list.
-#  challenge_decliner_file_name:   # If the user wants to permanently stop challenging bots that decline challenges, specify the name of the file to store the bot names. If the path is not absolute, it will be relative to the current directory.
+blacklist:                                # List of users who are not challenged and whose challenges are declined.
+# - Username1
+# - Username2
 
+online_blacklists:                        # List of URLs for online blacklists. One username per line.
+# - https://raw.githubusercontent.com/xu-shawn/lichess-bots-blocklist/refs/heads/main/blocklist  # Contains most of the bot accounts that use Stockfish.
 
-# overrides:                       # List of overrides for the matchmaking specifications above. When a challenge is created, either the default specification above or one of the overrides will be randomly chosen.
-#   bullet_only_horde:             # Name of the override. Can be anything as long as each override has a unique name ("bullet_only_horde" and "easy_chess960" in these examples).
-#     challenge_variant: "horde"   # List of options to override. Only the options mentioned will change when making the challenge. The rest will follow the default matchmaking options above.
-#     challenge_initial_time:
-#       - 1
-#       - 2
-#     challenge_increment:
-#       - 0
-#       - 1
-#
-#   easy_chess960:
-#     challenge_variant: "chess960"
-#     opponent_min_rating: 400
-#     opponent_max_rating: 1200
-#     opponent_rating_difference:
-#     challenge_mode: casual
-#
-#   no_pressure_correspondence:
-#     challenge_initial_time:
-#     challenge_increment:
-#     challenge_days:
-#       - 2
-#       - 3
-#     challenge_mode: casual
-#
-# The following configurations cannot be overridden: allow_matchmaking, challenge_timeout, challenge_filter and block_list.
+books:                                    # Names of the opening books (to be used above in the opening_books section) and paths to the opening books.
+  DefaultBook: "/path/to/DefaultBook.bin"

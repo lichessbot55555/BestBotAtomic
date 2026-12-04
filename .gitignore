@@ -4,13 +4,14 @@ token.txt
 *.log
 *.pgn
 
-# Конфиг бота — часть проекта, его коммитим
+# Конфиги бота — часть проекта, их коммитим
 !config.yml
+!config.windows.yml
 
 # Скачанные движки и нейросети (~400 МБ) — их ставит tools/get_engines.py
 /engines/*
 !/engines/README.md
-# Дебютные книги маленькие (~0.5 МБ) — их коммитим, чтобы они были и в CI
+# Дебютные книги маленькие (~1 МБ) — их коммитим, чтобы они были и в CI
 !/engines/books/
 !/engines/books/*.bin
 
@@ -18,8 +19,8 @@ token.txt
 /.venv/
 /.pylibs/
 /.tmp/
+/_botli_src/
 /game_records/
-/lichess_bot_auto_logs/
 **/__pycache__
 .vscode/*
 .vs/*
