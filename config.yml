@@ -137,6 +137,34 @@ engines:
     limits: {}
 
   # --- Остальные варианты: Fairy-Stockfish 16 с вариантными сетями ---
+  # Antichess: ????? ???????, ??? ? ???? ?????? ??????? ???? ??????? ???????
+  # (2 ?????? depth 18.3 ?????? 17.7 ??? 4-6), ??????? ??????? ?? ????????.
+  antichess_bullet:
+    dir: "./engines"
+    name: "fairy-stockfish-largeboard-dev-bmi2"
+    ponder: true
+    silence_stderr: true
+    move_overhead_multiplier: 1.0
+    uci_options:
+      Threads: 4
+      Hash: 256
+      Move Overhead: 80
+      EvalFile: "antichess-dd3cbe53cd4e.nnue"
+    limits: {}
+
+  antichess_blitz:
+    dir: "./engines"
+    name: "fairy-stockfish-largeboard-dev-bmi2"
+    ponder: true
+    silence_stderr: true
+    move_overhead_multiplier: 1.0
+    uci_options:
+      Threads: 8
+      Hash: 512
+      Move Overhead: 150
+      EvalFile: "antichess-dd3cbe53cd4e.nnue"
+    limits: {}
+
   antichess:
     dir: "./engines"
     name: "fairy-stockfish-largeboard-dev-bmi2"

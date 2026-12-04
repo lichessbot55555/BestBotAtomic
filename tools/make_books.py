@@ -30,8 +30,7 @@ import chess.engine  # noqa: E402
 import chess.polyglot  # noqa: E402
 
 import variants  # noqa: E402
-from lib.config import load_config  # noqa: E402
-from lib.engine_wrapper import engine_settings  # noqa: E402
+from config import Config  # noqa: E402
 
 BOOKS_DIR = os.path.join(ROOT, "engines", "books")
 
@@ -77,15 +76,22 @@ def write_polyglot_book(path: str, entries: dict[tuple[int, int], int]) -> None:
 
 
 def engine_for_variant(config, variant_key: str):
-    """Создать движок под вариант так же, как это делает бот."""
-    settings = engine_settings(config, FakeGame(variants.LICHESS_NAMES[variant_key]))
-    path = os.path.join(settings.lookup("dir"), settings.lookup("name"))
-    options = dict(settings.lookup("uci_options").items()) if settings.lookup("uci_options") else {}
+    """Создать движок под вариант так же, как это делает бот (конфиг BotLi)."""
+    # Ключи движков в BotLi совпадают с именами книг: atomic, kingofthehill, 3check…
+    engine_cfg = None
+    for candidate in (BOOK_KEYS[variant_key], "variants", "standard"):
+        if candidate in config.engines:
+            engine_cfg = config.engines[candidate]
+            break
+    if engine_cfg is None:
+        raise RuntimeError(f"В конфиге нет движка для варианта {variant_key}")
+
+    options = dict(engine_cfg.uci_options)
     options.pop("UCI_Variant", None)
     options.pop("UCI_Chess960", None)
     options["Threads"] = 4
     options["Hash"] = 512
-    engine = chess.engine.SimpleEngine.popen_uci(os.path.abspath(path))
+    engine = chess.engine.SimpleEngine.popen_uci(os.path.abspath(engine_cfg.path))
     engine.configure({name: value for name, value in options.items()
                       if name.lower() in {key.lower() for key in engine.options}})
     return engine
@@ -252,9 +258,8 @@ def main() -> int:
     parser.add_argument("--depth", type=int, default=18, help="глубина поиска движка при генерации")
     args = parser.parse_args()
 
-    config = load_config("config.yml")
-    per_variant = dict(config.engine.lookup("per_variant").items()) if config.engine.lookup("per_variant") else {}
-    wanted = [name.strip() for name in args.variants.split(",") if name.strip()] or list(per_variant)
+    config = Config.from_yaml("config.windows.yml" if os.path.exists("config.windows.yml") else "config.yml")
+    wanted = [name.strip() for name in args.variants.split(",") if name.strip()] or list(BOOK_KEYS)
 
     print(f"Варианты: {', '.join(wanted)} | полуходов {args.plies}, ширина {args.breadth}, глубина {args.depth}")
     for variant_key in wanted:
