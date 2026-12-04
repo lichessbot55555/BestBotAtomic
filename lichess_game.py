@@ -217,9 +217,14 @@ class LichessGame:
                 root_moves = safe_moves
 
         # BestBotAtomic: ограничение времени хода долей остатка (см. move_time_cap).
+        # Ключ варианта важнее ключа скорости: у antichess длинные партии и ему
+        # нужен более щедрый лимит, чем общий пулевой.
         max_time: float | None = None
         if caps := self.config.move_time_cap:
-            if fraction := caps.get(self.game_info.speed.lower()):
+            fraction = max((caps[k] for k in map(str.lower, self.board.aliases) if k in caps), default=None)
+            if fraction is None:
+                fraction = caps.get(self.game_info.speed.lower())
+            if fraction:
                 max_time = max(0.05, self.own_time * fraction)
 
         move, info = await engine.make_move(
