@@ -217,13 +217,16 @@ class LichessGame:
                 root_moves = safe_moves
 
         # BestBotAtomic: ограничение времени хода долей остатка (см. move_time_cap).
-        # Ключ варианта важнее ключа скорости: у antichess длинные партии и ему
-        # нужен более щедрый лимит, чем общий пулевой.
+        # Приоритет ключей: вариант_цвет -> скорость_цвет -> вариант -> скорость.
+        # Белыми нужна победа, поэтому им даётся больше времени на поиск.
         max_time: float | None = None
         if caps := self.config.move_time_cap:
-            fraction = max((caps[k] for k in map(str.lower, self.board.aliases) if k in caps), default=None)
-            if fraction is None:
-                fraction = caps.get(self.game_info.speed.lower())
+            colour = "white" if self.is_white else "black"
+            speed = self.game_info.speed.lower()
+            aliases = [alias.lower() for alias in self.board.aliases]
+            candidates = [f"{alias}_{colour}" for alias in aliases] + [f"{speed}_{colour}"]
+            candidates += aliases + [speed]
+            fraction = next((caps[key] for key in candidates if key in caps), None)
             if fraction:
                 max_time = max(0.05, self.own_time * fraction)
 
