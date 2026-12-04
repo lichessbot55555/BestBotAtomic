@@ -204,6 +204,33 @@ engines:
       EvalFile: "kingofthehill-978b86d0e6a4.nnue"
     limits: {}
 
+  # Racing Kings: замер на 400 мс дал depth 18.0 при 8 потоках против 17.5 при 2-6.
+  racingkings_bullet:
+    dir: "./engines"
+    name: "fairy-stockfish-largeboard-dev-bmi2"
+    ponder: true
+    silence_stderr: true
+    move_overhead_multiplier: 1.0
+    uci_options:
+      Threads: 8
+      Hash: 256
+      Move Overhead: 80
+      EvalFile: "racingkings-636b95f085e3.nnue"
+    limits: {}
+
+  racingkings_blitz:
+    dir: "./engines"
+    name: "fairy-stockfish-largeboard-dev-bmi2"
+    ponder: true
+    silence_stderr: true
+    move_overhead_multiplier: 1.0
+    uci_options:
+      Threads: 8
+      Hash: 512
+      Move Overhead: 150
+      EvalFile: "racingkings-636b95f085e3.nnue"
+    limits: {}
+
   racingkings:
     dir: "./engines"
     name: "fairy-stockfish-largeboard-dev-bmi2"
@@ -211,7 +238,7 @@ engines:
     silence_stderr: true
     move_overhead_multiplier: 1.0
     uci_options:
-      Threads: 6
+      Threads: 8
       Hash: 512
       Move Overhead: 150
       EvalFile: "racingkings-636b95f085e3.nnue"
@@ -420,6 +447,7 @@ move_time_cap:
   # Antichess: ?????? ??????? (70-130 ?????????), ????? ??????? ????? 4% ?????
   # ?????. ?????? ????? ?????? ?????? ? ?? ?????? ??????? ?? ?????;
   # ??????? ?????? ?? ?????????, ?? ??????? ????????.
+  racingkings: 0.08
   antichess: 0.09
   antichess_white: 0.12
   antichess_black: 0.07
