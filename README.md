@@ -64,7 +64,7 @@ kingOfTheHill, racingKings, threeCheck, chess960, fromPosition) **и класс�
 | horde | 410 |
 | racingKings | 400 |
 | standard | 396 |
-| crazyhouse | 1606 |
+| crazyhouse | 2451 |
 | threeCheck | 319 |
 | antichess | 274 |
 

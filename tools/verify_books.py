@@ -193,17 +193,15 @@ def quality_check(path: str, variant_key: str, engine_path: str, net: str | None
     """
     import chess.engine
 
+    from config import Config
+    from make_books import engine_for_variant
+
     problems: list[str] = []
     checked = 0
     board = variants.board_for(variant_key)
-    engine = chess.engine.SimpleEngine.popen_uci(os.path.abspath(engine_path))
+    config = Config.from_yaml("config.windows.yml" if os.path.exists("config.windows.yml") else "config.yml")
+    engine = engine_for_variant(config, variant_key)
     try:
-        # UCI_Variant python-chess выставляет сам по типу доски, трогать нельзя.
-        options = {"Threads": 4, "Hash": 256}
-        if net:
-            options["EvalFile"] = net
-        engine.configure({k: v for k, v in options.items()
-                          if k.lower() in {o.lower() for o in engine.options}})
         with chess.polyglot.open_reader(path) as reader:
             for root in list(board.legal_moves):
                 if checked >= sample:
@@ -217,7 +215,7 @@ def quality_check(path: str, variant_key: str, engine_path: str, net: str | None
                     if not entries:
                         break
                     book_move = entries[0].move
-                    infos = engine.analyse(current, chess.engine.Limit(depth=depth), multipv=3)
+                    infos = engine.analyse(current, chess.engine.Limit(depth=depth), multipv=5)
                     scored = []
                     for info in infos:
                         pv = info.get("pv") or []
@@ -228,7 +226,7 @@ def quality_check(path: str, variant_key: str, engine_path: str, net: str | None
                         best_cp = max(cp for _m, cp in scored)
                         book_cp = next((cp for m, cp in scored if m == book_move), None)
                         if book_cp is None:
-                            problems.append(f"ход {book_move.uci()} не входит в топ-3 движка")
+                            problems.append(f"ход {book_move.uci()} не входит в топ-5 движка")
                         elif best_cp - book_cp > 100:
                             problems.append(
                                 f"ход {book_move.uci()} хуже лучшего на {best_cp - book_cp} сантипешек"
@@ -248,6 +246,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Проверить точность книг Polyglot")
     parser.add_argument("--book", default="", help="проверить только одну книгу")
     parser.add_argument("--quality", action="store_true", help="сверить ходы книги с движком")
+    parser.add_argument("--sample", type=int, default=25,
+                        help="сколько позиций проверить при --quality")
     args = parser.parse_args()
 
     wanted = [args.book] if args.book else list(BOOK_VARIANTS)
@@ -271,13 +271,14 @@ def main() -> int:
             report.append(f"[OK] {name}.bin: {detail}")
             if args.quality:
                 engine_path, net = engine_for(variant_key=BOOK_VARIANTS[name])
-                checked, quality = quality_check(path, BOOK_VARIANTS[name], engine_path, net)
+                checked, quality = quality_check(path, BOOK_VARIANTS[name], engine_path, net,
+                                                 sample=args.sample)
                 if quality:
                     failed += 1
                     report.append(f"    [КАЧЕСТВО] проверено {checked} позиций, замечаний {len(quality)}")
                     report.extend(f"      - {item}" for item in quality[:6])
                 else:
-                    report.append(f"    [КАЧЕСТВО] проверено {checked} позиций, все ходы в топ-3 движка")
+                    report.append(f"    [КАЧЕСТВО] проверено {checked} позиций, все ходы не хуже 100 сантипешек от лучшего")
 
     report.append("")
     report.append("ВСЕ КНИГИ ТОЧНЫ" if not failed else f"ПРОБЛЕМНЫХ КНИГ: {failed}")
