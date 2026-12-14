@@ -64,12 +64,15 @@ kingOfTheHill, racingKings, threeCheck, chess960, fromPosition) **и класс�
 | horde | 410 |
 | racingKings | 400 |
 | standard | 396 |
-| crazyhouse | 380 |
+| crazyhouse | 1606 |
 | threeCheck | 319 |
 | antichess | 274 |
 
 Таблицы эндшпилей Syzygy: стандартные и атомные, 3–4–5 фигур (290 + 290
 файлов). Шесть фигур — только онлайн, потому что локально это 117 ГБ.
+
+Книга crazyhouse строится только по позициям с пустыми карманами: Polyglot-ключ
+не учитывает карманы, а drop-ходы в Polyglot надёжно не кодируются.
 
 ## Запуск
 
