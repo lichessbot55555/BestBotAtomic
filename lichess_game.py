@@ -1166,7 +1166,11 @@ class LichessGame:
         if self.game_info.initial_time_ms is None:
             return 0.0
 
-        return max(self.game_info.initial_time_ms / 60_000 * engine_config.move_overhead_multiplier, 1.0)
+        # BestBotAtomic: было max(..., 1.0) — то есть в пуле 30+0 движку на
+        # КАЖДОМ ходу сообщали на 1 секунду меньше, это треть всех часов за
+        # десяток ходов. Теперь запас пропорционален времени, от 0.15 до 2 с.
+        overhead = self.game_info.initial_time_ms / 60_000 * engine_config.move_overhead_multiplier
+        return min(max(overhead, 0.15), 2.0)
 
     def _has_time(self, min_time: float) -> bool:
         if self.game_info.is_correspondence or len(self.board.move_stack) < 2:
