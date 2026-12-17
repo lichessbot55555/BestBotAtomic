@@ -515,7 +515,7 @@ move_time_cap:
   antichess_black: 0.04
 
 challenge:
-  concurrency: 2
+  concurrency: 1                   # на раннере 4 vCPU: одна партия = все ядра ей
   max_takebacks: 3
   human:
     bullet_with_increment_only: false

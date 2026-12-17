@@ -108,6 +108,14 @@ class Engine:
             if name.lower() in chess.engine.MANAGED_OPTIONS:
                 print(f'UCI option "{name}" ignored as it is managed by the bot.')
             elif name in engine.options:
+                # BestBotAtomic: не просим больше потоков, чем есть ядер.
+                # Конфиг оптимизировался на 20-ядерной машине, а бот в CI живёт
+                # на 4 vCPU — лишние потоки там только мешают и роняют глубину.
+                if name.lower() == "threads":
+                    available = os.cpu_count() or 1
+                    if isinstance(value, int) and value > available:
+                        print(f'Threads {value} clamped to {available} (CPU count)')
+                        value = available
                 await engine.configure({name: value})
             else:
                 print(f'UCI option "{name}" ignored as it is not supported by the engine.')
@@ -144,10 +152,13 @@ class Engine:
             ponder = self.ponder
         elif capped_time is not None:
             # movetime вместо часов: так лимит соблюдается строго.
+            # Ponder здесь ВЫКЛЮЧЕН: с лимитом movetime движок тратит отведённое
+            # время ещё и на обдумывание хода соперника, и к своему ходу бюджет
+            # уже исчерпан — игра становится слабее, а не сильнее.
             limit = chess.engine.Limit(
                 time=capped_time, depth=self.limit_config.depth, nodes=self.limit_config.nodes
             )
-            ponder = self.ponder
+            ponder = False
         elif len(board.move_stack) < 2:
             time_limit = 10.0 if self.opponent.is_engine else 5.0
             if self.limit_config.time:
