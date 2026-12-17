@@ -56,6 +56,8 @@ class Config:
     # BestBotAtomic: доля остатка времени на один ход по скорости игры.
     # Пусто — ограничения нет (движок распоряжается часами сам).
     move_time_cap: dict[str, float] | None = None
+    # BestBotAtomic: неприкосновенный запас времени по контролю/скорости.
+    time_reserve: dict[str, float] | None = None
 
     @classmethod
     def from_yaml(cls, yaml_path: str) -> "Config":
@@ -107,7 +109,22 @@ class Config:
             online_blacklists,
             cls._get_version(),
             move_time_cap=cls._get_move_time_cap(yaml_config.get("move_time_cap")),
+            time_reserve=cls._get_time_reserve(yaml_config.get("time_reserve")),
         )
+
+    @staticmethod
+    def _get_time_reserve(section: dict[str, Any] | None) -> dict[str, float] | None:
+        """Разобрать секцию time_reserve: контроль или скорость -> секунды запаса."""
+        if not section:
+            return None
+        reserves: dict[str, float] = {}
+        for key, seconds in section.items():
+            if not isinstance(seconds, (int, float)):
+                raise RuntimeError(f'"time_reserve: {key}" must be a number.')
+            if float(seconds) < 0:
+                raise RuntimeError(f'"time_reserve: {key}" must not be negative.')
+            reserves[str(key).lower()] = float(seconds)
+        return reserves or None
 
     @staticmethod
     def _get_move_time_cap(section: dict[str, Any] | None) -> dict[str, float] | None:

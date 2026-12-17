@@ -453,16 +453,16 @@ online_moves:
     allow_repetitions: false
     trust_eval: true
     min_eval_depth: 20
-    min_time: 25
-    timeout: 5
+    min_time: 40
+    timeout: 4
   chessdb:
     enabled: true
     priority: 100
     only_without_book: false
     allow_repetitions: false
     trust_eval: true
-    min_time: 25
-    timeout: 5
+    min_time: 40
+    timeout: 4
     best_move: true
   atomicdb:
     enabled: true
@@ -470,8 +470,8 @@ online_moves:
     only_without_book: false
     allow_repetitions: false
     trust_eval: true
-    min_time: 15
-    timeout: 5
+    min_time: 30
+    timeout: 4
   online_egtb:
     enabled: true
     # ????? ?????? ?????????: ? ???????? ?? ????? ???? ???????, ? ?????? ???
@@ -498,6 +498,17 @@ resign:
 
 # Ограничение времени хода долей остатка: в пуле 30+0 движок иначе
 # тратит 2-3 секунды на отдельных ходах и сжигает половину часов.
+# ???????????????? ????? ???????: ???? ???? ??? ???? ?? ??????.
+# ???: 30 c -> 10 c, 45 c -> 12 c, 60 c -> 15 c.
+time_reserve:
+  "30+0": 10
+  "45+0": 12
+  "60+0": 15
+  bullet: 10
+  blitz: 20
+  rapid: 30
+  classical: 45
+
 move_time_cap:
   ultrabullet: 0.03
   bullet: 0.05

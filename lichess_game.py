@@ -192,7 +192,16 @@ class LichessGame:
 
     async def make_source_move(self) -> LichessMove | None:
         for move_source in self.move_sources:
-            if move_response := await move_source():
+            # BestBotAtomic: сетевой запрос (книга lichess, облако, таблицы)
+            # съедает РЕАЛЬНОЕ время с часов, но движку об этом никто не
+            # сообщал — он считал, что времени больше, чем есть, и бот флагил.
+            started = time.perf_counter()
+            move_response = await move_source()
+            elapsed = time.perf_counter() - started
+            if elapsed > 0.02:
+                self._reduce_own_time(elapsed)
+
+            if move_response:
                 self.board.push(move_response.move)
 
                 message = f"{move_response.public_message} {move_response.private_message}".strip()
@@ -228,7 +237,17 @@ class LichessGame:
             candidates += aliases + [speed]
             fraction = next((caps[key] for key in candidates if key in caps), None)
             if fraction:
-                max_time = max(0.05, self.own_time * fraction)
+                # BestBotAtomic: неприкосновенный запас времени, ниже которого
+                # бот не тратит часы. Для пули задаётся в конфиге явно:
+                # 30 c -> 10 c, 45 c -> 12 c, 60 c -> 15 c.
+                reserve = self._time_reserve()
+                spendable = self.own_time - reserve
+                if spendable > 0.05:
+                    max_time = max(0.05, min(spendable, self.own_time * fraction))
+                else:
+                    # Запас уже на грани — отвечаем мгновенно, но легально.
+                    max_time = 0.05
+                    print(f"Time reserve reached ({self.own_time:.1f}s left) — instant move")
 
         move, info = await engine.make_move(
             self.board, *self.engine_times, root_moves=root_moves, max_time=max_time
@@ -1171,6 +1190,26 @@ class LichessGame:
         # десяток ходов. Теперь запас пропорционален времени, от 0.15 до 2 с.
         overhead = self.game_info.initial_time_ms / 60_000 * engine_config.move_overhead_multiplier
         return min(max(overhead, 0.15), 2.0)
+
+    def _time_reserve(self) -> float:
+        """Неприкосновенный запас времени (секунды), ниже которого не тратим часы.
+
+        Задаётся в конфиге секцией time_reserve: контроль -> секунды.
+        По умолчанию — четверть начального времени, но не больше 15 секунд.
+        """
+        reserves = getattr(self.config, "time_reserve", None) or {}
+        initial_seconds = (self.game_info.initial_time_ms or 0) / 1000
+        speed = self.game_info.speed.lower()
+        aliases = [alias.lower() for alias in self.board.aliases]
+
+        # 1) точный контроль вида "30+0" или "60+0"
+        tc_key = f"{int(initial_seconds)}+{self.increment}"
+        for key in (tc_key, *aliases, speed):
+            if key in reserves:
+                return float(reserves[key])
+
+        # 2) по умолчанию — доля начального времени
+        return min(max(initial_seconds * 0.25, 1.0), 15.0)
 
     def _has_time(self, min_time: float) -> bool:
         if self.game_info.is_correspondence or len(self.board.move_stack) < 2:
