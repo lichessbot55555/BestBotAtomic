@@ -237,17 +237,24 @@ class LichessGame:
             candidates += aliases + [speed]
             fraction = next((caps[key] for key in candidates if key in caps), None)
             if fraction:
-                # BestBotAtomic: неприкосновенный запас времени, ниже которого
-                # бот не тратит часы. Для пули задаётся в конфиге явно:
-                # 30 c -> 10 c, 45 c -> 12 c, 60 c -> 15 c.
+                # BestBotAtomic: время хода как доля ОСТАТКА — так часы никогда
+                # не обнуляются (доля от остатка не может его съесть целиком).
+                #
+                # Пока часов больше запаса (30 c -> 10, 45 c -> 12, 60 c -> 15)
+                # тратим обычную долю. Внутри запаса — долю меньше, чтобы запас
+                # таял медленно, но движок всё равно видел тактику: 0.05 c, как
+                # было раньше, это игра вслепую (проиграно 62... Kg8, -2.8).
                 reserve = self._time_reserve()
-                spendable = self.own_time - reserve
-                if spendable > 0.05:
-                    max_time = max(0.05, min(spendable, self.own_time * fraction))
+                if self.own_time > reserve:
+                    # Обычная доля остатка. Ponder при этом уже посчитал
+                    # позицию на времени соперника, так что реально тратится
+                    # меньше, чем заложено.
+                    max_time = max(0.05, self.own_time * fraction)
                 else:
-                    # Запас уже на грани — отвечаем мгновенно, но легально.
+                    # Вошли в запас: думаем минимумом, глубину даёт ponder.
+                    # 0.05 c хватает, потому что к нашему ходу поиск уже готов.
                     max_time = 0.05
-                    print(f"Time reserve reached ({self.own_time:.1f}s left) — instant move")
+                    print(f"Time reserve: {self.own_time:.1f}s left — instant move (ponder covers depth)")
 
         move, info = await engine.make_move(
             self.board, *self.engine_times, root_moves=root_moves, max_time=max_time

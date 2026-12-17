@@ -151,14 +151,15 @@ class Engine:
             )
             ponder = self.ponder
         elif capped_time is not None:
-            # movetime вместо часов: так лимит соблюдается строго.
-            # Ponder здесь ВЫКЛЮЧЕН: с лимитом movetime движок тратит отведённое
-            # время ещё и на обдумывание хода соперника, и к своему ходу бюджет
-            # уже исчерпан — игра становится слабее, а не сильнее.
+            # movetime вместо часов: лимит соблюдается строго.
+            # BestBotAtomic: ponder ВКЛЮЧЁН. Пока ходит соперник, его часы идут,
+            # а движок уже считает нашу следующую позицию — это бесплатная
+            # глубина. К моменту нашего хода поиск уже готов, поэтому даже
+            # крошечный бюджет (0.05 c) даёт нормальный ход.
             limit = chess.engine.Limit(
                 time=capped_time, depth=self.limit_config.depth, nodes=self.limit_config.nodes
             )
-            ponder = False
+            ponder = self.ponder
         elif len(board.move_stack) < 2:
             time_limit = 10.0 if self.opponent.is_engine else 5.0
             if self.limit_config.time:
