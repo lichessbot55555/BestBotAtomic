@@ -233,7 +233,12 @@ class LichessGame:
             colour = "white" if self.is_white else "black"
             speed = self.game_info.speed.lower()
             aliases = [alias.lower() for alias in self.board.aliases]
-            candidates = [f"{alias}_{colour}" for alias in aliases] + [f"{speed}_{colour}"]
+            # Приоритет: точный контроль («30+0») -> вариант_цвет -> скорость_цвет
+            # -> вариант -> скорость. Точный контроль важнее, чтобы 30, 45 и 60
+            # секунд можно было настроить по-разному.
+            exact_tc = f"{int((self.game_info.initial_time_ms or 0) / 1000)}+{self.increment}"
+            candidates = [exact_tc]
+            candidates += [f"{alias}_{colour}" for alias in aliases] + [f"{speed}_{colour}"]
             candidates += aliases + [speed]
             fraction = next((caps[key] for key in candidates if key in caps), None)
             if fraction:

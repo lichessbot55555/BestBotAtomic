@@ -18,6 +18,48 @@ engines:
       UCI_ShowWDL: true
     limits: {}
 
+  "30+0":
+    dir: "./engines"
+    name: "stockfish-windows-x86-64-universal.exe"
+    ponder: true
+    silence_stderr: true
+    move_overhead_multiplier: 1.0
+    uci_options:
+      Threads: 4
+      Hash: 512
+      Move Overhead: 80
+      UCI_ShowWDL: true
+    limits: {}
+
+
+  "45+0":
+    dir: "./engines"
+    name: "stockfish-windows-x86-64-universal.exe"
+    ponder: true
+    silence_stderr: true
+    move_overhead_multiplier: 1.0
+    uci_options:
+      Threads: 4
+      Hash: 768
+      Move Overhead: 80
+      UCI_ShowWDL: true
+    limits: {}
+
+
+  "60+0":
+    dir: "./engines"
+    name: "stockfish-windows-x86-64-universal.exe"
+    ponder: true
+    silence_stderr: true
+    move_overhead_multiplier: 1.0
+    uci_options:
+      Threads: 4
+      Hash: 1024
+      Move Overhead: 80
+      UCI_ShowWDL: true
+    limits: {}
+
+
   bullet:
     dir: "./engines"
     name: "stockfish-windows-x86-64-universal.exe"
@@ -25,7 +67,7 @@ engines:
     silence_stderr: true
     move_overhead_multiplier: 1.0
     uci_options:
-      Threads: 6
+      Threads: 4
       Hash: 512
       Move Overhead: 80
       UCI_ShowWDL: true
@@ -510,6 +552,9 @@ time_reserve:
   classical: 45
 
 move_time_cap:
+  "30+0": 0.04
+  "45+0": 0.05
+  "60+0": 0.06
   ultrabullet: 0.03
   bullet: 0.05
   blitz: 0.08
