@@ -58,6 +58,8 @@ class Config:
     move_time_cap: dict[str, float] | None = None
     # BestBotAtomic: неприкосновенный запас времени по контролю/скорости.
     time_reserve: dict[str, float] | None = None
+    # BestBotAtomic: принудительные дебютные линии против конкретных соперников.
+    forced_openings: list[dict[str, Any]] | None = None
 
     @classmethod
     def from_yaml(cls, yaml_path: str) -> "Config":
@@ -110,7 +112,32 @@ class Config:
             cls._get_version(),
             move_time_cap=cls._get_move_time_cap(yaml_config.get("move_time_cap")),
             time_reserve=cls._get_time_reserve(yaml_config.get("time_reserve")),
+            forced_openings=cls._get_forced_openings(yaml_config.get("forced_openings")),
         )
+
+    @staticmethod
+    def _get_forced_openings(section: list[dict[str, Any]] | None) -> list[dict[str, Any]] | None:
+        """Разобрать список принудительных дебютных линий.
+
+        Каждая запись: opponent (ник), colour (white/black), line (список UCI-ходов).
+        """
+        if not section:
+            return None
+        result: list[dict[str, Any]] = []
+        for index, entry in enumerate(section):
+            if not isinstance(entry, dict):
+                raise RuntimeError(f'"forced_openings[{index}]" must be a dictionary.')
+            opponent = str(entry.get("opponent", "")).strip()
+            colour = str(entry.get("colour", "")).strip().lower()
+            line = entry.get("line") or []
+            if not opponent:
+                raise RuntimeError(f'"forced_openings[{index}]" has no opponent.')
+            if colour not in {"white", "black"}:
+                raise RuntimeError(f'"forced_openings[{index}].colour" must be white or black.')
+            if not isinstance(line, list) or not line:
+                raise RuntimeError(f'"forced_openings[{index}].line" must be a non-empty list of UCI moves.')
+            result.append({"opponent": opponent, "colour": colour, "line": [str(uci) for uci in line]})
+        return result or None
 
     @staticmethod
     def _get_time_reserve(section: dict[str, Any] | None) -> dict[str, float] | None:

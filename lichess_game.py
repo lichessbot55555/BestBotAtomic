@@ -185,10 +185,53 @@ class LichessGame:
                 return SyzygyConfig(False, [], 0, False)
 
     async def make_move(self) -> LichessMove:
+        # BestBotAtomic: принудительный дебют против конкретного соперника.
+        # Если задан forced_opening и мы играем за нужный цвет — идём по линии.
+        if forced := self._forced_opening_move():
+            self.board.push(forced)
+            return LichessMove(forced.uci(), False, False, f"Forced opening: {self._format_move(forced):14}")
+
         if source_move := await self.make_source_move():
             return source_move
 
         return await self.make_engine_move()
+
+    def _forced_opening_move(self) -> chess.Move | None:
+        """Ход из принудительной дебютной линии (config.forced_openings).
+
+        Секция конфига:
+            forced_openings:
+              - opponent: "Alehkine_cat"      # ник соперника (без учёта регистра)
+                colour: white                 # за какой цвет играем линию
+                line: ["d2d4", "d7d5", "c2c4", "e7e6", "b1c3", "g8f6", "c1g5"]
+        Пока позиция совпадает с началом линии, бот играет её ход.
+        Как только соперник отклонился — линия больше не применяется,
+        и бот играет обычным образом (книга/движок).
+        """
+        for entry in getattr(self.config, "forced_openings", None) or []:
+            opponent = str(entry.get("opponent", "")).lower()
+            if opponent != (self.opponent.name or "").lower():
+                continue
+            colour = str(entry.get("colour", "")).lower()
+            if colour == "white" and not self.is_white:
+                continue
+            if colour == "black" and self.is_white:
+                continue
+
+            line = [chess.Move.from_uci(uci) for uci in entry.get("line", [])]
+            # Совпадает ли уже сыгранная часть партии с началом линии.
+            moves = list(self.board.move_stack)
+            if len(moves) >= len(line) or moves != line[:len(moves)]:
+                continue
+            # Линия хранит ходы ОБЕИХ сторон, поэтому отдаём ход только тогда,
+            # когда очередь наша: иначе бот сыграл бы ход соперника.
+            if self.board.turn != (chess.WHITE if self.is_white else chess.BLACK):
+                continue
+            candidate = line[len(moves)]
+            if candidate not in self.board.legal_moves:
+                continue
+            return candidate
+        return None
 
     async def make_source_move(self) -> LichessMove | None:
         for move_source in self.move_sources:
