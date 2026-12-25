@@ -124,10 +124,16 @@ class Config:
 
     @staticmethod
     def _get_simple_toggle(section: dict[str, Any] | None) -> dict[str, Any] | None:
-        """Разобрать простую секцию с одним флагом enabled."""
+        """Разобрать секцию с флагом enabled и необязательным advantage_cp."""
         if not section:
             return None
-        return {"enabled": bool(section.get("enabled", True))}
+        result: dict[str, Any] = {"enabled": bool(section.get("enabled", True))}
+        if "advantage_cp" in section:
+            value = section["advantage_cp"]
+            if not isinstance(value, (int, float)):
+                raise RuntimeError('"increment_policy.advantage_cp" must be a number.')
+            result["advantage_cp"] = float(value)
+        return result
 
     @staticmethod
     def _get_flagging(section: dict[str, Any] | None) -> dict[str, Any] | None:

@@ -564,6 +564,7 @@ time_reserve:
 # не принимаем, пока оценка в нашу пользу).
 increment_policy:
   enabled: true
+  advantage_cp: 40      # 0.40 пешки уже перевес — не отдаём
 
 flagging:
   enabled: true

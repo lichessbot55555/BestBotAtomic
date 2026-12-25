@@ -373,16 +373,50 @@ class LichessGame:
     def opponent_time(self) -> float:
         return self.black_time if self.is_white else self.white_time
 
+    def _draw_score(self) -> bool:
+        """Позиция ничейная по оценке движка (|оценка| в пределах порога)."""
+        score_range = float(self.config.offer_draw.score)
+        if self.scores:
+            last = self.scores[-1]
+            try:
+                value = last.pov(chess.WHITE if self.is_white else chess.BLACK).score(mate_score=100000)
+            except Exception:  # noqa: BLE001
+                return False
+            return value is not None and abs(value) <= score_range
+        # Оценки ещё нет (дебют) — считаем позицию ничейной по умолчанию.
+        return True
+
+    def _take_draw_for_time(self) -> bool:
+        """У нас МЕНЬШЕ времени, а позиция ничейная — соглашаемся на ничью.
+
+        Обратное к давлению на флаг: если часы хуже у нас, ничья — хороший
+        исход, тянуть нельзя.
+        """
+        policy = getattr(self.config, "flagging", None)
+        if not policy or not policy.get("enabled"):
+            return False
+        if self.game_info.is_correspondence:
+            return False
+        if self.own_time >= self.opponent_time:
+            return False
+        return self._draw_score()
+
     def _has_advantage(self) -> bool:
-        """Есть ли у нас хоть какой-то перевес по последней оценке движка."""
+        """Есть ли у нас перевес не меньше порога (по умолчанию 40 сантипешек).
+
+        Порог настраивается в increment_policy.advantage_cp: по умолчанию 40,
+        то есть 0.40 пешки уже считается перевесом, который нельзя отдавать.
+        """
         if not self.scores:
             return False
+        policy = getattr(self.config, "increment_policy", None) or {}
+        threshold = float(policy.get("advantage_cp", 40))
         score = self.scores[-1]
         try:
             value = score.pov(chess.WHITE if self.is_white else chess.BLACK).score(mate_score=100000)
         except Exception:  # noqa: BLE001
             return False
-        return value is not None and value > 0
+        return value is not None and value >= threshold
 
     def _increment_policy(self) -> bool:
         """Режим контроля С ДОБАВЛЕНИЕМ: думать вдумчиво, перевес не отдавать."""
@@ -442,6 +476,11 @@ class LichessGame:
     def _offer_draw(self, is_trusted: bool = True, is_draw: bool | None = None) -> bool:
         if not self.config.offer_draw.enabled:
             return False
+
+        # BestBotAtomic: у нас меньше времени и позиция ничейная — предлагаем
+        # ничью сами, даже играя белыми.
+        if self._take_draw_for_time():
+            return True
 
         # BestBotAtomic: играем на флаг — ничью не предлагаем даже при равенстве.
         if self._is_flagging():
