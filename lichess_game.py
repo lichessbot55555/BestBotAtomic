@@ -293,7 +293,14 @@ class LichessGame:
                 # таял медленно, но движок всё равно видел тактику: 0.05 c, как
                 # было раньше, это игра вслепую (проиграно 62... Kg8, -2.8).
                 reserve = self._time_reserve()
-                if self.own_time > reserve:
+                if self._is_flagging():
+                    # Играем на флаг: ходим быстро, чтобы у соперника не было
+                    # времени думать. Наша позиция при этом уже ничейная,
+                    # поэтому качество хода почти не важно — важен темп.
+                    max_time = 0.15
+                    print(f"Flagging mode: opponent {self.opponent_time:.1f}s, we have "
+                          f"{self.own_time:.1f}s — fast move {max_time:.2f}s")
+                elif self.own_time > reserve:
                     # Обычная доля остатка. Ponder при этом уже посчитал
                     # позицию на времени соперника, так что реально тратится
                     # меньше, чем заложено.
@@ -359,6 +366,21 @@ class LichessGame:
     def opponent_time(self) -> float:
         return self.black_time if self.is_white else self.white_time
 
+    def _is_flagging(self) -> bool:
+        """Режим «играем на флаг»: ничью не берём.
+
+        Условия: контроль БЕЗ добавления, у нас времени больше, чем у соперника,
+        и у него осталось меньше порога (по умолчанию 15 секунд). В такой
+        ситуации ничья невыгодна — давим по времени.
+        """
+        flagging = getattr(self.config, "flagging", None)
+        if not flagging or not flagging.get("enabled"):
+            return False
+        if self.increment or self.game_info.is_correspondence:
+            return False
+        threshold = float(flagging.get("opponent_time", 15.0))
+        return self.opponent_time < threshold and self.own_time > self.opponent_time
+
     @property
     def opponent_offered_draw(self) -> bool:
         return self.black_offered_draw if self.is_white else self.white_offered_draw
@@ -394,6 +416,10 @@ class LichessGame:
 
     def _offer_draw(self, is_trusted: bool = True, is_draw: bool | None = None) -> bool:
         if not self.config.offer_draw.enabled:
+            return False
+
+        # BestBotAtomic: играем на флаг — ничью не предлагаем даже при равенстве.
+        if self._is_flagging():
             return False
 
         # BestBotAtomic: белыми ничья — потеря очков, поэтому не предлагаем.

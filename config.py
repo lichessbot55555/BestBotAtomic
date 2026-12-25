@@ -60,6 +60,9 @@ class Config:
     time_reserve: dict[str, float] | None = None
     # BestBotAtomic: принудительные дебютные линии против конкретных соперников.
     forced_openings: list[dict[str, Any]] | None = None
+    # BestBotAtomic: игра на флаг — не соглашаться на ничью, когда у соперника
+    # мало времени, а у нас больше.
+    flagging: dict[str, Any] | None = None
 
     @classmethod
     def from_yaml(cls, yaml_path: str) -> "Config":
@@ -113,7 +116,19 @@ class Config:
             move_time_cap=cls._get_move_time_cap(yaml_config.get("move_time_cap")),
             time_reserve=cls._get_time_reserve(yaml_config.get("time_reserve")),
             forced_openings=cls._get_forced_openings(yaml_config.get("forced_openings")),
+            flagging=cls._get_flagging(yaml_config.get("flagging")),
         )
+
+    @staticmethod
+    def _get_flagging(section: dict[str, Any] | None) -> dict[str, Any] | None:
+        """Разобрать секцию flagging (игра на флаг при малом времени соперника)."""
+        if not section:
+            return None
+        enabled = bool(section.get("enabled", True))
+        threshold = section.get("opponent_time", 15)
+        if not isinstance(threshold, (int, float)) or float(threshold) <= 0:
+            raise RuntimeError('"flagging.opponent_time" must be a positive number of seconds.')
+        return {"enabled": enabled, "opponent_time": float(threshold)}
 
     @staticmethod
     def _get_forced_openings(section: list[dict[str, Any]] | None) -> list[dict[str, Any]] | None:

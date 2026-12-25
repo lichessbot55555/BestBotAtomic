@@ -192,6 +192,10 @@ class Game:
             return False
         if not self.lichess_game.opponent_offered_draw:
             return False
+        # BestBotAtomic: режим «играем на флаг» — ничью не принимаем.
+        if self.lichess_game._is_flagging():
+            print("Flagging mode: declining draw offer")
+            return False
         if not self.lichess_game.opponent.is_engine and not offer_draw.against_humans:
             return False
         if self.lichess_game.is_white and offer_draw.never_draw_as_white:
