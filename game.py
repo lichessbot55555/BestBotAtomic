@@ -196,6 +196,10 @@ class Game:
         if self.lichess_game._is_flagging():
             print("Flagging mode: declining draw offer")
             return False
+        # BestBotAtomic: контроль с добавлением и есть перевес — не отдаём его.
+        if self.lichess_game._increment_policy() and self.lichess_game._has_advantage():
+            print("Increment mode: we are better — declining draw offer")
+            return False
         if not self.lichess_game.opponent.is_engine and not offer_draw.against_humans:
             return False
         if self.lichess_game.is_white and offer_draw.never_draw_as_white:

@@ -300,6 +300,13 @@ class LichessGame:
                     max_time = 0.15
                     print(f"Flagging mode: opponent {self.opponent_time:.1f}s, we have "
                           f"{self.own_time:.1f}s — fast move {max_time:.2f}s")
+                elif self._increment_policy():
+                    # Контроль С ДОБАВЛЕНИЕМ: время возвращается каждый ход,
+                    # поэтому думаем щедрее и не срезаем запас так строго.
+                    max_time = max(0.10, self.own_time * fraction * 1.5)
+                    if self._has_advantage():
+                        max_time *= 1.3      # перевес есть — не имеем права торопиться
+                    print(f"Increment mode: {self.own_time:.1f}s left, thinking {max_time:.2f}s")
                 elif self.own_time > reserve:
                     # Обычная доля остатка. Ponder при этом уже посчитал
                     # позицию на времени соперника, так что реально тратится
@@ -366,6 +373,24 @@ class LichessGame:
     def opponent_time(self) -> float:
         return self.black_time if self.is_white else self.white_time
 
+    def _has_advantage(self) -> bool:
+        """Есть ли у нас хоть какой-то перевес по последней оценке движка."""
+        if not self.scores:
+            return False
+        score = self.scores[-1]
+        try:
+            value = score.pov(chess.WHITE if self.is_white else chess.BLACK).score(mate_score=100000)
+        except Exception:  # noqa: BLE001
+            return False
+        return value is not None and value > 0
+
+    def _increment_policy(self) -> bool:
+        """Режим контроля С ДОБАВЛЕНИЕМ: думать вдумчиво, перевес не отдавать."""
+        policy = getattr(self.config, "increment_policy", None)
+        if not policy or not policy.get("enabled"):
+            return False
+        return bool(self.increment) and not self.game_info.is_correspondence
+
     def _is_flagging(self) -> bool:
         """Режим «играем на флаг»: ничью не берём.
 
@@ -420,6 +445,11 @@ class LichessGame:
 
         # BestBotAtomic: играем на флаг — ничью не предлагаем даже при равенстве.
         if self._is_flagging():
+            return False
+
+        # BestBotAtomic: контроль с добавлением — перевес не отдаём.
+        # Любая, даже минимальная, оценка в нашу пользу = играем на победу.
+        if self._increment_policy() and self._has_advantage():
             return False
 
         # BestBotAtomic: белыми ничья — потеря очков, поэтому не предлагаем.

@@ -63,6 +63,8 @@ class Config:
     # BestBotAtomic: игра на флаг — не соглашаться на ничью, когда у соперника
     # мало времени, а у нас больше.
     flagging: dict[str, Any] | None = None
+    # BestBotAtomic: политика для контроля с добавлением (думать, перевес не отдавать).
+    increment_policy: dict[str, Any] | None = None
 
     @classmethod
     def from_yaml(cls, yaml_path: str) -> "Config":
@@ -117,7 +119,15 @@ class Config:
             time_reserve=cls._get_time_reserve(yaml_config.get("time_reserve")),
             forced_openings=cls._get_forced_openings(yaml_config.get("forced_openings")),
             flagging=cls._get_flagging(yaml_config.get("flagging")),
+            increment_policy=cls._get_simple_toggle(yaml_config.get("increment_policy")),
         )
+
+    @staticmethod
+    def _get_simple_toggle(section: dict[str, Any] | None) -> dict[str, Any] | None:
+        """Разобрать простую секцию с одним флагом enabled."""
+        if not section:
+            return None
+        return {"enabled": bool(section.get("enabled", True))}
 
     @staticmethod
     def _get_flagging(section: dict[str, Any] | None) -> dict[str, Any] | None:
