@@ -282,6 +282,9 @@ class LichessGame:
             exact_tc = f"{int((self.game_info.initial_time_ms or 0) / 1000)}+{self.increment}"
             candidates = [exact_tc]
             candidates += [f"{alias}_{colour}" for alias in aliases] + [f"{speed}_{colour}"]
+            # Вариант+скорость, например crazyhouse_blitz — чтобы менять
+            # настройки одного варианта на одном контроле.
+            candidates += [f"{alias}_{speed}" for alias in aliases]
             candidates += aliases + [speed]
             fraction = next((caps[key] for key in candidates if key in caps), None)
             if fraction:

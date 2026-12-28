@@ -246,7 +246,7 @@ engines:
     uci_options:
       Threads: 6
       Hash: 512
-      Move Overhead: 150
+      Move Overhead: 100
       EvalFile: "crazyhouse-8ebf84784ad2.nnue"
     limits: {}
 
@@ -588,6 +588,7 @@ forced_openings:
       - b8d7    #    6...Nbd7
 
 move_time_cap:
+  crazyhouse_blitz: 0.10   # вариант сложнее — даём больше времени на ход
   "30+0": 0.04
   "45+0": 0.05
   "60+0": 0.06
