@@ -197,6 +197,11 @@ class Game:
         if self.lichess_game._draw_time_blocked():
             print("Draw-time policy: too much time left — declining draw offer")
             return False
+        # BestBotAtomic: пуля без добавления и у нас больше времени — дожимаем
+        # до конца, ничью не принимаем даже в режиме малого времени.
+        if self.lichess_game._press_bullet_advantage():
+            print("Bullet no-increment: we have more time — declining draw offer")
+            return False
         # BestBotAtomic: режим «играем на флаг» — ничью не принимаем.
         if self.lichess_game._is_flagging():
             print("Flagging mode: declining draw offer")
