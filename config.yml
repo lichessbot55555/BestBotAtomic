@@ -570,6 +570,17 @@ flagging:
   enabled: true
   opponent_time: 15
 
+# BestBotAtomic: в отдельных контролях ничью предлагаем/принимаем только
+# когда своих часов осталось мало; пока времени больше порога — играем на победу.
+# controls: точный контроль как на Lichess ("3+0" = блиц 3 минуты) -> порог в секундах.
+# bullet_no_increment: пуля без добавления -> порог в секундах (ничья только
+# если у нас осталось <= 10 с; 0 — политика для пули выключена).
+draw_time_policy:
+  enabled: true
+  controls:
+    "3+0": 20
+  bullet_no_increment: 10
+
 forced_openings:
   - opponent: "Alehkine_cat"
     colour: white

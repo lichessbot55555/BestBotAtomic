@@ -65,6 +65,9 @@ class Config:
     flagging: dict[str, Any] | None = None
     # BestBotAtomic: политика для контроля с добавлением (думать, перевес не отдавать).
     increment_policy: dict[str, Any] | None = None
+    # BestBotAtomic: в отдельных контролях ничью предлагаем/принимаем только
+    # когда своих часов осталось мало (блиц 3+0, пуля без добавления).
+    draw_time_policy: dict[str, Any] | None = None
 
     @classmethod
     def from_yaml(cls, yaml_path: str) -> "Config":
@@ -120,6 +123,7 @@ class Config:
             forced_openings=cls._get_forced_openings(yaml_config.get("forced_openings")),
             flagging=cls._get_flagging(yaml_config.get("flagging")),
             increment_policy=cls._get_simple_toggle(yaml_config.get("increment_policy")),
+            draw_time_policy=cls._get_draw_time_policy(yaml_config.get("draw_time_policy")),
         )
 
     @staticmethod
@@ -145,6 +149,37 @@ class Config:
         if not isinstance(threshold, (int, float)) or float(threshold) <= 0:
             raise RuntimeError('"flagging.opponent_time" must be a positive number of seconds.')
         return {"enabled": enabled, "opponent_time": float(threshold)}
+
+    @staticmethod
+    def _get_draw_time_policy(section: dict[str, Any] | None) -> dict[str, Any] | None:
+        """Разобрать секцию draw_time_policy (ничья только при малом времени).
+
+        controls: точный контроль как на Lichess ("3+0") -> порог в секундах.
+        bullet_no_increment: порог в секундах для пули без добавления (0 — выкл).
+        """
+        if not section:
+            return None
+        enabled = bool(section.get("enabled", True))
+        controls_raw = section.get("controls") or {}
+        if not isinstance(controls_raw, dict):
+            raise RuntimeError('"draw_time_policy.controls" must be a dictionary.')
+        controls: dict[str, float] = {}
+        for key, seconds in controls_raw.items():
+            if not isinstance(seconds, (int, float)) or float(seconds) < 0:
+                raise RuntimeError(
+                    f'"draw_time_policy.controls.{key}" must be a non-negative number of seconds.'
+                )
+            controls[str(key).lower()] = float(seconds)
+        bullet_seconds = section.get("bullet_no_increment", 0)
+        if not isinstance(bullet_seconds, (int, float)) or float(bullet_seconds) < 0:
+            raise RuntimeError(
+                '"draw_time_policy.bullet_no_increment" must be a non-negative number of seconds.'
+            )
+        return {
+            "enabled": enabled,
+            "controls": controls,
+            "bullet_no_increment": float(bullet_seconds),
+        }
 
     @staticmethod
     def _get_forced_openings(section: list[dict[str, Any]] | None) -> list[dict[str, Any]] | None:

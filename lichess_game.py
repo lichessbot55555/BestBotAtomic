@@ -262,10 +262,15 @@ class LichessGame:
 
         # BestBotAtomic: белыми играем только на победу — не даём движку
         # выбрать ход, который ведёт к третьему повторению позиции.
+        # В режимах draw_time_policy (блиц 3+0, пуля без добавления) то же
+        # самое делаем обоими цветами, пока времени больше порога.
         root_moves: list[chess.Move] | None = None
-        if self.config.offer_draw.never_draw_as_white and self.is_white:
+        avoid_repetition = self._draw_time_blocked() or (
+            self.config.offer_draw.never_draw_as_white and self.is_white
+        )
+        if avoid_repetition:
             safe_moves = self._repetition_safe_moves()
-            if len(safe_moves) < self.board.legal_moves.count():
+            if safe_moves and len(safe_moves) < self.board.legal_moves.count():
                 root_moves = safe_moves
 
         # BestBotAtomic: ограничение времени хода долей остатка (см. move_time_cap).
@@ -389,6 +394,35 @@ class LichessGame:
         # Оценки ещё нет (дебют) — считаем позицию ничейной по умолчанию.
         return True
 
+    def _draw_time_threshold(self) -> float | None:
+        """Порог «мало времени» для ограничения ранних ничьих (секунды).
+
+        None — политика для текущего контроля не действует. Если политика
+        действует, пока своих часов больше порога, ничью не предлагаем и
+        не принимаем. Для блица 3+0 порог задаётся в controls, для пули
+        без добавления — в bullet_no_increment.
+        """
+        policy = getattr(self.config, "draw_time_policy", None)
+        if not policy or not policy.get("enabled"):
+            return None
+        if self.game_info.is_correspondence:
+            return None
+
+        controls = policy.get("controls") or {}
+        tc_key = self.game_info.tc_str.lower()
+        if tc_key in controls:
+            return float(controls[tc_key])
+
+        bullet_threshold = float(policy.get("bullet_no_increment") or 0)
+        if bullet_threshold > 0 and self.game_info.speed.lower() == "bullet" and not self.increment:
+            return bullet_threshold
+        return None
+
+    def _draw_time_blocked(self) -> bool:
+        """Ничья запрещена, пока своих часов больше порога для этого контроля."""
+        threshold = self._draw_time_threshold()
+        return threshold is not None and self.own_time > threshold
+
     def _take_draw_for_time(self) -> bool:
         """У нас МЕНЬШЕ времени, а позиция ничейная — соглашаемся на ничью.
 
@@ -478,6 +512,11 @@ class LichessGame:
 
     def _offer_draw(self, is_trusted: bool = True, is_draw: bool | None = None) -> bool:
         if not self.config.offer_draw.enabled:
+            return False
+
+        # BestBotAtomic: для блица 3+0 и пули без добавления ничью не
+        # предлагаем, пока своих часов больше установленного порога.
+        if self._draw_time_blocked():
             return False
 
         # BestBotAtomic: у нас меньше времени и позиция ничейная — предлагаем
