@@ -245,12 +245,6 @@ class LichessGame:
                 self._reduce_own_time(elapsed)
 
             if move_response:
-                if self._should_avoid_repetition_draw() and self._would_draw_by_repetition(move_response.move):
-                    print(
-                        f"Skipping source move {self._format_move(move_response.move)} — "
-                        "it repeats position for a draw"
-                    )
-                    continue
                 self.board.push(move_response.move)
 
                 message = f"{move_response.public_message} {move_response.private_message}".strip()
@@ -268,12 +262,10 @@ class LichessGame:
 
         # BestBotAtomic: белыми играем только на победу — не даём движку
         # выбрать ход, который ведёт к третьему повторению позиции.
-        # В режимах draw_time_policy и при игре на флаг (включая пулю без
-        # добавления с преимуществом по часам) то же самое делаем обоими цветами.
         root_moves: list[chess.Move] | None = None
-        if self._should_avoid_repetition_draw():
+        if self.config.offer_draw.never_draw_as_white and self.is_white:
             safe_moves = self._repetition_safe_moves()
-            if safe_moves and len(safe_moves) < self.board.legal_moves.count():
+            if len(safe_moves) < self.board.legal_moves.count():
                 root_moves = safe_moves
 
         # BestBotAtomic: ограничение времени хода долей остатка (см. move_time_cap).
@@ -397,60 +389,6 @@ class LichessGame:
         # Оценки ещё нет (дебют) — считаем позицию ничейной по умолчанию.
         return True
 
-    def _draw_time_threshold(self) -> float | None:
-        """Порог «мало времени» для ограничения ранних ничьих (секунды).
-
-        None — политика для текущего контроля не действует. Если политика
-        действует, пока своих часов больше порога, ничью не предлагаем и
-        не принимаем. Для блица 3+0 порог задаётся в controls, для пули
-        без добавления — в bullet_no_increment.
-        """
-        policy = getattr(self.config, "draw_time_policy", None)
-        if not policy or not policy.get("enabled"):
-            return None
-        if self.game_info.is_correspondence:
-            return None
-
-        controls = policy.get("controls") or {}
-        tc_key = self.game_info.tc_str.lower()
-        if tc_key in controls:
-            return float(controls[tc_key])
-
-        bullet_threshold = float(policy.get("bullet_no_increment") or 0)
-        if bullet_threshold > 0 and self.game_info.speed.lower() == "bullet" and not self.increment:
-            return bullet_threshold
-        return None
-
-    def _draw_time_blocked(self) -> bool:
-        """Ничья запрещена, пока своих часов больше порога для этого контроля."""
-        threshold = self._draw_time_threshold()
-        return threshold is not None and self.own_time > threshold
-
-    def _press_bullet_advantage(self) -> bool:
-        """Пуля без добавления и своих часов больше — дожимаем до конца.
-
-        В этом режиме ничью не предлагаем и не принимаем даже при малом
-        времени, а третьего повторения позиции не допускаем.
-        """
-        policy = getattr(self.config, "draw_time_policy", None)
-        if not policy or not policy.get("enabled"):
-            return False
-        if float(policy.get("bullet_no_increment") or 0) <= 0:
-            return False
-        if self.game_info.is_correspondence or self.game_info.speed.lower() != "bullet" or self.increment:
-            return False
-        return self.own_time > self.opponent_time
-
-    def _should_avoid_repetition_draw(self) -> bool:
-        """Играем на победу: не допускаем ничью третьим повторением позиции."""
-        if self.config.offer_draw.never_draw_as_white and self.is_white:
-            return True
-        return (
-            self._draw_time_blocked()
-            or self._press_bullet_advantage()
-            or self._is_flagging()
-        )
-
     def _take_draw_for_time(self) -> bool:
         """У нас МЕНЬШЕ времени, а позиция ничейная — соглашаемся на ничью.
 
@@ -540,16 +478,6 @@ class LichessGame:
 
     def _offer_draw(self, is_trusted: bool = True, is_draw: bool | None = None) -> bool:
         if not self.config.offer_draw.enabled:
-            return False
-
-        # BestBotAtomic: для блица 3+0 и пули без добавления ничью не
-        # предлагаем, пока своих часов больше установленного порога.
-        if self._draw_time_blocked():
-            return False
-
-        # BestBotAtomic: пуля без добавления и у нас больше времени — дожимаем
-        # до конца, ничью не предлагаем даже в режиме малого времени.
-        if self._press_bullet_advantage():
             return False
 
         # BestBotAtomic: у нас меньше времени и позиция ничейная — предлагаем
@@ -1463,15 +1391,16 @@ class LichessGame:
         board.push(move)
         return board.is_repetition(count=2)
 
-    def _would_draw_by_repetition(self, move: chess.Move) -> bool:
-        """Ход приведёт к ничьей третьим (или пятикратным) повторением."""
-        board = self.board.copy()
-        board.push(move)
-        return board.is_repetition(count=3) or board.is_fivefold_repetition()
-
     def _repetition_safe_moves(self) -> list[chess.Move]:
         """Ходы, после которых позиция не повторяется в третий раз (или не станет пятикратной)."""
-        return [move for move in self.board.legal_moves if not self._would_draw_by_repetition(move)]
+        safe: list[chess.Move] = []
+        for move in self.board.legal_moves:
+            board = self.board.copy()
+            board.push(move)
+            if board.is_repetition(count=3) or board.is_fivefold_repetition():
+                continue
+            safe.append(move)
+        return safe
 
     def _has_mate_score(self) -> bool:
         if not self.scores:
